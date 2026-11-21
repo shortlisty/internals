@@ -11,7 +11,7 @@
 - [services.md](services.md) — which service owns which table; the code-sharing rule
 - [aggregation.md](aggregation.md) — how conflicting field values are resolved at write time
 - [master-venue.md](master-venue.md) — `public.master_venue` tables and MC_INHERIT provenance
-- [etl-pipeline.md](etl-pipeline.md) — how extraction jobs produce `venue_metadata_events`
+- [etl-pipeline.md](etl-pipeline.md) — the extraction pipeline that writes the derived venue, its embedding and its text contents
 - [ui-venue-management.md](ui-venue-management.md) — UI types, form spec, asset gallery components
 - [ui-shared-packages.md](ui-shared-packages.md) — `@shortlisty/ui-types`: TypeScript mirrors of all entities here
 
@@ -25,33 +25,26 @@
 
 **Aggregate root: `Venue`**
 
-| Field                        | Type             | Notes                                                                                            |
-| ---------------------------- | ---------------- | ------------------------------------------------------------------------------------------------ |
-| `id`                         | UUID             | PK                                                                                               |
-| `name`                       | varchar(255)     | Extracted from files / AI-drafted. Source of truth for dedup and search.                         |
-| `display_name`               | varchar(255)     | Agent-assigned label for their collection (nullable). Shown in UI list/cards in place of `name`. |
-| `address`                    | text             |                                                                                                  |
-| `city`                       | varchar(100)     | Denormalised from address. Btree-indexed for fast city filters.                                  |
-| `country_code`               | char(2)          | ISO 3166-1 alpha-2. Denormalised. Nullable (not always resolvable from raw address).             |
-| `location`                   | geography(point) | PostGIS, lat/lng                                                                                 |
-| `website_url`                | varchar(500)     | Primary venue website. Used in Sales Room card and enrichment. Nullable.                         |
-| `description`                | text             | Human-written or AI-drafted                                                                      |
-| `primary_photo_asset_id`     | UUID             | App-level FK → `venue_assets`. Nullable. Fast cover photo resolution for list views.             |
-| `status`                     | enum             | `DRAFT`, `ACTIVE`, `ARCHIVED`                                                                    |
-| `profile_stage`              | enum             | `SEEDED`, `ENRICHED`, `CURATED`, `READY` — progressive enrichment state (see §2b)                |
-| `source`                     | enum             | `MANUAL`, `FILE_IMPORT`, `MASTER_CATALOG`, `BULK_CSV` — how the record was created               |
-| `metadata`                   | jsonb            | Consolidated extracted + manual fields                                                           |
-| `metadata_sources`           | jsonb            | Provenance per field (see §2a)                                                                   |
-| `metadata_aggregated_at`     | timestamp        | When consolidation last ran                                                                      |
-| `description_embedding`      | vector(1536)     | pgvector, for semantic search                                                                    |
-| `description_text`           | tsvector         | Auto-updated via trigger, full-text search                                                       |
-| `master_venue_id`            | UUID             | App-level FK → `public.master_venue`. Nullable. Set on MC_INHERIT match or explicit import.      |
-| `last_used_in_sales_room_at` | timestamp        | Updated when venue is included in any Sales Room. Informs ranking and retention analytics.       |
-| `created_by`                 | UUID             | IAM user id                                                                                      |
-| `created_at`                 | timestamp        |                                                                                                  |
-| `updated_at`                 | timestamp        |                                                                                                  |
+| Field             | Type         | Notes                                                                    |
+| ----------------- | ------------ | ------------------------------------------------------------------------ |
+| `id`              | UUID         | PK                                                                       |
+| `name`            | varchar(255) | Extracted from files / AI-drafted. Source of truth for search.           |
+| `address`         | text         |                                                                          |
+| `city`            | varchar(100) | Btree-indexed for fast city filters.                                     |
+| `location_lat`    | numeric(9,6) | Latitude. PostGIS is not installed — coordinates are plain numerics.     |
+| `location_lng`    | numeric(9,6) | Longitude.                                                               |
+| `description`     | text         | Short "About" line under the venue name. Nullable.                       |
+| `confidence`      | numeric(3,2) | Extraction confidence.                                                   |
+| `source`          | varchar(50)  | `MANUAL` or `FILE_IMPORT` — how the record was created.                  |
+| `metadata`        | jsonb        | Consolidated extracted + manual fields; default `{"_schema_version":1}`. |
+| `embedding`       | vector(768)  | pgvector, for semantic search; HNSW cosine index.                        |
+| `master_venue_id` | UUID         | App-level FK → `public.master_venue`. Nullable. No DB-level FK.          |
+| `created_at`      | timestamp    |                                                                          |
+| `updated_at`      | timestamp    |                                                                          |
 
-**`profile_stage` transitions** (computed automatically inside `MetadataAggregationConsumer`, never set manually):
+> Designed but not implemented on `venues`: `display_name`, `country_code`, `website_url`, `primary_photo_asset_id`, `status`, `profile_stage`, `metadata_sources`, `metadata_aggregated_at`, `description_text` (tsvector), `last_used_in_sales_room_at`, `created_by`. The progression below is a design target: there is no `profile_stage` column, no `MetadataAggregationConsumer`, and no `venue_annotations` table in the code.
+
+**`profile_stage` transitions** (design target, not implemented):
 
 | Stage      | Condition to reach it                                                                                                 |
 | ---------- | --------------------------------------------------------------------------------------------------------------------- |
@@ -70,30 +63,31 @@ Transitions are monotone by default (SEEDED → ENRICHED → CURATED → READY) 
 
 **Aggregate root: `VenueAsset`**
 
-| Field                      | Type         | Notes                                                                                             |
-| -------------------------- | ------------ | ------------------------------------------------------------------------------------------------- |
-| `id`                       | UUID         | PK                                                                                                |
-| `venue_id`                 | UUID         | FK → venues                                                                                       |
-| `asset_type`               | enum         | See asset type taxonomy below                                                                     |
-| `photo_category`           | enum         | Nullable. Only set when `asset_type = PHOTO`. See photo category taxonomy below.                  |
-| `display_order`            | smallint     | Per-venue sort order within the same `asset_type` + `photo_category` group. Default 0.            |
-| `label`                    | varchar(255) | Optional human label: "Main entrance", "Floor plan — ground floor", "Summer 2024 menu". Nullable. |
-| `file_name`                | varchar(255) | Original file name as uploaded.                                                                   |
-| `content_type`             | varchar(100) | MIME type                                                                                         |
-| `size_bytes`               | bigint       |                                                                                                   |
-| `s3_key`                   | text         | Storage path                                                                                      |
-| `cdn_url`                  | text         | Resolved CDN URL for direct client access. Nullable — set after S3 confirm.                       |
-| `thumbnail_s3_key`         | text         | Nullable. Set for PHOTO and VIDEO types after thumbnail generation job completes.                 |
-| `thumbnail_cdn_url`        | text         | Nullable. CDN URL for thumbnail.                                                                  |
-| `table_data`               | jsonb        | Nullable. Set for CSV/spreadsheet types — parsed rows as array of objects. See §2c.               |
-| `extracted_text`           | text         | Raw text extracted by parser (PDF, DOCX, CSV)                                                     |
-| `extracted_text_embedding` | vector(1536) | pgvector, chunk-level search                                                                      |
-| `extraction_status`        | enum         | `PENDING`, `IN_PROGRESS`, `COMPLETED`, `FAILED`                                                   |
-| `uploaded_by`              | UUID         |                                                                                                   |
-| `uploaded_at`              | timestamp    |                                                                                                   |
-| `updated_at`               | timestamp    |                                                                                                   |
+| Field            | Type         | Notes                                                                                                           |
+| ---------------- | ------------ | --------------------------------------------------------------------------------------------------------------- |
+| `id`             | UUID         | PK                                                                                                              |
+| `venue_id`       | UUID         | FK → venues. Nullable — a venue-less import carries `NULL` until the worker links a derived venue (cascade FK). |
+| `asset_type`     | varchar(50)  | Free-form string; `PHOTO` is the only value with special behaviour (gallery filters, cover photo).              |
+| `photo_category` | varchar(50)  | Nullable. Design vocabulary — see photo category taxonomy below. Not schema-enforced.                           |
+| `display_order`  | int          | Per-venue sort order. Default 0.                                                                                |
+| `label`          | varchar(255) | Optional human label: "Main entrance", "Floor plan — ground floor". Nullable.                                   |
+| `file_name`      | varchar(255) | Original file name as uploaded.                                                                                 |
+| `content_type`   | varchar(100) | MIME type.                                                                                                      |
+| `size_bytes`     | bigint       |                                                                                                                 |
+| `s3_key`         | varchar(512) | Storage path.                                                                                                   |
+| `status`         | varchar(20)  | `UPLOADED`, `PARSING`, `EXTRACTED`, `FAILED`. Default `UPLOADED`.                                               |
+| `failure_reason` | text         | Populated only when `status = FAILED`.                                                                          |
+| `uploaded_by`    | UUID         |                                                                                                                 |
+| `created_at`     | timestamp    |                                                                                                                 |
+| `updated_at`     | timestamp    |                                                                                                                 |
+
+The processing lifecycle (`UPLOADED → PARSING → EXTRACTED | FAILED`) and the `EXTRACTED` terminal state for assets with nothing to parse (e.g. a photo attached to a venue directly) are set by `docintelligence-catalog-processing-worker`.
+
+> Designed but not implemented on `venue_assets`: `cdn_url`, `thumbnail_s3_key`, `thumbnail_cdn_url`, `table_data`, `extracted_text`, `extracted_text_embedding`, `extraction_status`; also the `smallint` `display_order`. Extracted text and its vectors live in `venue_text_contents` instead.
 
 #### Asset type taxonomy
+
+Design vocabulary for `asset_type`. The schema stores it as a free-form `varchar(50)` and enforces no list.
 
 ```
 PHOTO          — image file (jpg, png, webp, heic)
@@ -149,8 +143,7 @@ OTHER          — uncategorised photo
 
 #### §2c Table data schema (`table_data` JSONB)
 
-Used for `DATA_TABLE`, `PRICE_LIST` when source is CSV or XLSX. Stores parsed tabular content
-for direct UI rendering without re-fetching the original file.
+Designed, not implemented — there is no `venue_assets.table_data` column. Tabular sources are handled by `TabularDataExtractionStrategy` in `docintelligence-catalog-processing-worker`, which writes the parsed content into `venue_text_contents`. The shape below is the design target.
 
 ```json
 {
@@ -166,41 +159,42 @@ for direct UI rendering without re-fetching the original file.
 }
 ```
 
-Constraints: max 500 rows, max 20 columns. Larger files are stored as-is in S3 and not
-parsed into `table_data` — `extraction_status` is set to `COMPLETED` with a `size_exceeded`
-flag in `extracted_text`.
+The row/column caps and the `size_exceeded` flag are design targets, not implemented.
 
 **Upload flow:** two-phase presigned URL (same pattern as IAM avatar upload).
 
-1. `POST /api/v1/venues/{venueId}/assets/initiate` → returns presigned S3 PUT URL + `asset_id`
+1. `POST /api/v1/catalog/venues/{venueId}/assets/initiate` → returns a presigned S3 PUT URL, `asset_id` and `object_key`
 2. Client uploads directly to S3
-3. `POST /api/v1/venues/{venueId}/assets/{id}/confirm` → marks asset ready, publishes `asset.uploaded` event
-4. Worker picks up event → generates thumbnail (PHOTO/VIDEO), parses table data (CSV/XLSX),
-   queues text extraction job (PDF/DOCX)
+3. `POST /api/v1/catalog/venues/{venueId}/assets/{id}/confirm` → inserts the `venue_assets` row (`status = UPLOADED`) and publishes `venue.asset.uploaded`
+4. Worker picks up the event → selects an extraction strategy by content type, derives a venue, links the asset, persists venue text contents, embeds the venue, and pushes a notification
 
 ---
 
 #### `extraction/` — AI processing jobs
 
+Designed, not implemented. There is no `extraction_jobs` table and no persisted job lifecycle. The worker processes an asset synchronously from the queue message and records progress in `venue_assets.status` (`UPLOADED → PARSING → EXTRACTED | FAILED`); the row shape below is the design target.
+
 **Aggregate root: `ExtractionJob`**
 
-| Field               | Type      | Notes                                         |
-| ------------------- | --------- | --------------------------------------------- |
-| `id`                | UUID      | PK                                            |
-| `asset_id`          | UUID      | FK → venue_assets                             |
-| `status`            | enum      | `QUEUED`, `PROCESSING`, `COMPLETED`, `FAILED` |
-| `extractor_type`    | enum      | `TIKA_TEXT`, `GPT4O_DOCUMENT`, `GPT4O_VISION` |
-| `extracted_data`    | jsonb     | Raw extraction result                         |
-| `confidence_scores` | jsonb     | Per-field confidence (0.0–1.0)                |
-| `started_at`        | timestamp |                                               |
-| `completed_at`      | timestamp |                                               |
-| `error_message`     | text      | On failure                                    |
+| Field               | Type      | Notes                                                                                                                                  |
+| ------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                | UUID      | PK                                                                                                                                     |
+| `asset_id`          | UUID      | FK → venue_assets                                                                                                                      |
+| `status`            | enum      | `QUEUED`, `PROCESSING`, `COMPLETED`, `FAILED`                                                                                          |
+| `extractor_type`    | enum      | Design vocabulary; implemented strategies are `RichDocumentExtractionStrategy`, `TabularDataExtractionStrategy`, `NoInferenceStrategy` |
+| `extracted_data`    | jsonb     | Raw extraction result                                                                                                                  |
+| `confidence_scores` | jsonb     | Per-field confidence (0.0–1.0)                                                                                                         |
+| `started_at`        | timestamp |                                                                                                                                        |
+| `completed_at`      | timestamp |                                                                                                                                        |
+| `error_message`     | text      | On failure                                                                                                                             |
 
-Owned by `docintelligence-catalog-processing-worker`. See [services.md](services.md) §4.
+Would be owned by `docintelligence-catalog-processing-worker`. See [services.md](services.md) §4.
 
 ---
 
 #### `metadata_events/` — event log (for aggregation)
+
+Designed, not implemented — there is no `venue_metadata_events` table and no append-only event log.
 
 **Not an aggregate root — append-only event log.**
 
@@ -215,15 +209,15 @@ Owned by `docintelligence-catalog-processing-worker`. See [services.md](services
 | `occurred_at` | timestamp |                                                     |
 | `created_by`  | UUID      |                                                     |
 
-How this table feeds aggregation: see [aggregation.md](aggregation.md).
+How this table would feed aggregation: see [aggregation.md](aggregation.md).
 
 ---
 
 #### `venue_annotations/` — agent personal context
 
-**Tenant-owned. Lives in `t_{tenantKey}` schema.**
+Designed, not implemented. There is no `venue_annotations` table. The implemented free-text curation surface is `venue_smart_notes` (title, HTML content, colour, `text[]` tags, author, optional linked asset, sort order, pin flag).
 
-Personal context layer that agents attach to venues — notes, tags, ratings, and colored labels. This data is **never mixed with extracted metadata or provenance**. It exists solely in the curation layer and is the primary signal that moves a venue from `ENRICHED` to `CURATED` stage.
+Personal context layer that agents attach to venues — notes, tags, ratings, and colored labels. This data is **never mixed with extracted metadata or provenance**. In the design it exists solely in the curation layer and is the signal that moves a venue from `ENRICHED` to `CURATED` stage.
 
 Annotations are owned per-member (not per-tenant) and can be scoped as private (visible only to the creator) or shared across the team. When building a Sales Room, the agent explicitly controls which annotations — if any — are exposed to the client.
 
@@ -273,18 +267,63 @@ Event managers organise their venue library into groups — by city, event type,
 
 Venues are assigned to groups via a join table `venue_group_members(venue_id, group_id)`. A venue can belong to multiple groups.
 
-> Phase 2 feature. The `venue_groups` table is not included in the Phase 1 (MVP) Liquibase migrations.
+> Phase 2 feature. The `venue_groups` table is not included in any Liquibase migration.
+
+---
+
+#### Implemented tenant tables
+
+Beyond `venues` and `venue_assets`, the `t_{tenantKey}` schema holds four tables the sections above do not model.
+
+**`venue_text_contents`** — extracted and manually authored text blocks, each with an embedding.
+
+| Field             | Type         | Notes                                                       |
+| ----------------- | ------------ | ----------------------------------------------------------- |
+| `id`              | UUID         | PK                                                          |
+| `venue_id`        | UUID         | FK → venues. Nullable, linked by an application-level step. |
+| `source_asset_id` | UUID         | FK → venue_assets. Nullable.                                |
+| `content`         | text         | The text block.                                             |
+| `label`           | varchar(512) | Human-readable name (a title, or the original file name).   |
+| `embedding`       | vector(768)  | pgvector, HNSW cosine index.                                |
+| `created_at`      | timestamp    |                                                             |
+| `updated_at`      | timestamp    |                                                             |
+
+**`venue_chat_sessions`** and **`venue_chat_messages`** — the venue chat surface.
+
+| Table                 | Columns                                                                                                    |
+| --------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `venue_chat_sessions` | `id`, `user_id`, `title` varchar(255), `model` varchar(128), `created_at`, `updated_at`                    |
+| `venue_chat_messages` | `id`, `session_id`, `role` varchar(32) (`USER`/`ASSISTANT`), `content` text, `sources` jsonb, `created_at` |
+
+`sources` holds the JSONB array of `VenueAskSource` objects an assistant turn was grounded in; `NULL` for user turns and for answers grounded in the catalogue as a whole.
+
+**`venue_smart_notes`** — the implemented curation surface.
+
+| Field             | Type         | Notes                                                   |
+| ----------------- | ------------ | ------------------------------------------------------- |
+| `id`              | UUID         | PK                                                      |
+| `venue_id`        | UUID         | FK → venues                                             |
+| `title`           | varchar(500) | Nullable.                                               |
+| `content`         | text         | HTML.                                                   |
+| `color`           | varchar(50)  | Nullable.                                               |
+| `tags`            | text[]       | GIN-indexed.                                            |
+| `author_id`       | UUID         | From the JWT `user_id` claim.                           |
+| `linked_asset_id` | UUID         | Nullable.                                               |
+| `sort_order`      | integer      | Default 0.                                              |
+| `pinned`          | boolean      | Default false; partially indexed `WHERE pinned = true`. |
+| `created_at`      | timestamp    |                                                         |
+| `updated_at`      | timestamp    |                                                         |
 
 ---
 
 ### Canonical field set
 
-The `venues.metadata` column stores the **consolidated view** of all extracted and manually entered data. The `venues.metadata_sources` column stores **provenance** per field.
+The `venues.metadata` column stores the **consolidated view** of all extracted and manually entered data.
 
 ```
 _schema_version (int)        MANDATORY — schema version for migration, starts at 1. Never absent.
                                  Incremented on every canonical schema change.
-                                 Read by VenueMetadataMigrator (see §2a).
+                                 Would be read by VenueMetadataMigrator (see §2a).
 
 capacity
   └─ max_total (int)
@@ -353,7 +392,7 @@ ratings
   └─ google_review_count (int)
 ```
 
-**Provenance per field** (stored in `metadata_sources`):
+**Provenance per field** (design — would be stored in a `metadata_sources` column that does not exist):
 
 ```json
 "capacity.max_total": {
@@ -371,6 +410,8 @@ ratings
 ---
 
 ## 2a. Metadata schema versioning & migration
+
+> Not implemented. There is no `VenueMetadataMigrator`, no `MetadataMigration` interface, no `VenueMetadataTypeHandler`, and no `CURRENT_SCHEMA_VERSION` constant in the code. `venues.metadata` is persisted and read as plain JSONB through the shared `JsonTypeHandler`; the `_schema_version` key is written by the ingest paths but no migration chain runs. The pipeline below is the design target.
 
 The canonical `venues.metadata` shape evolves over time — new nested fields are added, types are widened, obsolete keys are retired. Without an explicit version marker and migration pipeline, JSONB documents produced by older extraction prompts or older code versions deserialize incompletely (null pointers, type coercion failures, silent data drops) when read by newer backend code.
 
@@ -513,7 +554,7 @@ The migrator records the pre-migration version of every document it sees via Mic
 
 ## 10. Database schema
 
-Migrations live in `docintelligence-catalog-service` under `src/main/resources/db/changelog/tenant/`. That service is the only one that runs Liquibase against the tenant schema, on startup (same pattern as IAM).
+Migrations live in `docintelligence-catalog-service` under `src/main/resources/db/changelog/`. That service is the only one that runs Liquibase, on startup (same pattern as IAM). It owns two changelogs: `system/` for the platform-owned `public` schema, and `tenant/` for each `t_{tenantKey}` schema.
 
 ### Naming and format conventions
 
@@ -523,27 +564,42 @@ Migrations live in `docintelligence-catalog-service` under `src/main/resources/d
 - Author: `iqkv`
 - Every changeset must include a `<rollback>` block
 - Never modify an existing changeset — add a new one
+- New files are appended to the changelog index in timestamp order; that index is the only place the changeset list is maintained
 
 ### Migration files
 
 ```
-db/changelog/system/
-├── master.xml
-├── 20260901000000-create-master-venue.xml         ← public schema, platform-owned
-└── 20260901000001-create-master-venue-asset.xml   ← public schema, platform-owned
+db/changelog/system/                                 ← public schema, platform-owned
+├── db.changelog-system.xml                          ← index
+├── 20261013120000-create-shedlock-table.xml
+├── 20261020120000-create-master-venue.xml
+├── 20261027120000-create-master-venue-asset.xml
+├── 20261028120000-add-master-venue-external-identity-unique.xml
+├── 20261029120000-add-master-venue-primary-photo-url.xml
+├── 20261030120000-add-master-venue-embedding.xml
+├── 20261104120000-add-master-venue-metadata-gin.xml
+└── 20261109120000-add-master-venue-metadata-items-gin.xml
 
-db/changelog/tenant/
-├── master.xml
-├── 20260901000001-create-venues.xml
-├── 20260901000002-create-venue-assets.xml
-├── 20260901000003-create-extraction-jobs.xml
-├── 20260901000004-create-metadata-events.xml
-├── 20260901000005-create-venue-vectors.xml
-├── 20260901000006-create-ai-cost-tracking.xml
-└── 20260901000007-create-venue-annotations.xml
+db/changelog/tenant/                                 ← t_{tenantKey} schema, per tenant
+├── db.changelog-tenant.xml                          ← index
+├── 20261109120000-create-venues.xml
+├── 20261109120001-create-venue-documents.xml        ← dropped by 20261109150002
+├── 20261109130000-add-venue-embedding.xml
+├── 20261109140000-add-venue-metadata-items-gin.xml
+├── 20261109150000-create-venue-assets.xml
+├── 20261109150001-add-venue-primary-photo-url.xml   ← dropped by 20261112120000
+├── 20261109150002-drop-venue-documents.xml
+├── 20261111120000-alter-venue-assets-optional-venue-and-status.xml
+├── 20261112120000-drop-venue-primary-photo-url.xml
+├── 20261112130000-create-venue-text-contents.xml
+├── 20261114120000-add-venue-description.xml
+├── 20261115120000-add-venue-text-content-label.xml
+├── 20261118120000-create-venue-chat.xml
+├── 20261119120000-add-venue-chat-message-sources.xml
+└── 20261120120000-create-venue-smart-notes.xml
 ```
 
-The `TenantLiquibaseRunner` from `foundation-tenancy` applies `system/master.xml` first (to the `public` schema), then `tenant/master.xml` to each `t_{tenantKey}` schema. The `master_venue`, `master_venue_alias`, `master_venue_external`, and `master_venue_asset` tables are created in `public` once, not per-tenant.
+The `TenantLiquibaseRunner` from `foundation-tenancy` sets the `search_path` to `t_{tenantKey}` before running the tenant changelog, which is why the tenant statements use unqualified table names. The system changelog runs against `public`. The `master_venue`, `master_venue_alias`, `master_venue_external`, `master_venue_asset`, and `shedlock` tables are created in `public` once, not per-tenant.
 
 ### Changeset structure example — `venues` table
 
@@ -555,62 +611,32 @@ The `TenantLiquibaseRunner` from `foundation-tenancy` applies `system/master.xml
     xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
                         http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.33.xsd">
 
-  <changeSet id="20260901000001-create-venues" author="iqkv">
-
-    <sql>CREATE EXTENSION IF NOT EXISTS vector;</sql>
-    <sql>CREATE EXTENSION IF NOT EXISTS postgis;</sql>
+  <changeSet id="20261109120000-create-venues" author="iqkv">
 
     <createTable tableName="venues">
       <column name="id" type="UUID">
         <constraints primaryKey="true" nullable="false"/>
       </column>
-      <!-- identity -->
       <column name="name" type="VARCHAR(255)">
         <constraints nullable="false"/>
       </column>
-      <column name="display_name" type="VARCHAR(255)"/>
-      <!-- location -->
       <column name="address" type="TEXT"/>
       <column name="city" type="VARCHAR(100)"/>
-      <column name="country_code" type="CHAR(2)"/>
-      <column name="location" type="GEOGRAPHY(POINT, 4326)"/>
-      <column name="website_url" type="VARCHAR(500)"/>
-      <!-- content -->
-      <column name="description" type="TEXT"/>
-      <column name="primary_photo_asset_id" type="UUID"/>
-      <column name="description_embedding" type="VECTOR(1536)"/>
-      <column name="description_text" type="TSVECTOR"/>
-      <!-- lifecycle -->
-      <column name="status" type="VARCHAR(20)" defaultValue="DRAFT">
-        <constraints nullable="false"/>
-      </column>
-      <column name="profile_stage" type="VARCHAR(20)" defaultValue="SEEDED">
-        <constraints nullable="false"/>
-      </column>
-      <column name="source" type="VARCHAR(20)" defaultValue="MANUAL">
-        <constraints nullable="false"/>
-      </column>
-      <!-- metadata -->
+      <column name="location_lat" type="NUMERIC(9,6)"/>
+      <column name="location_lng" type="NUMERIC(9,6)"/>
+      <!-- Canonical metadata document; _schema_version is mandatory. -->
       <column name="metadata" type="JSONB" defaultValue="{&quot;_schema_version&quot;:1}">
         <constraints nullable="false"/>
       </column>
-      <column name="metadata_sources" type="JSONB" defaultValue="{}">
+      <column name="confidence" type="NUMERIC(3,2)"/>
+      <!-- How the record was created: MANUAL, FILE_IMPORT. -->
+      <column name="source" type="VARCHAR(50)">
         <constraints nullable="false"/>
       </column>
-      <column name="metadata_aggregated_at" type="TIMESTAMP"/>
-      <!-- relations -->
-      <column name="master_venue_id" type="UUID">
-        <remarks>App-level FK to public.master_venue.id. No DB-level FK constraint
-        (cross-schema FKs not supported in PostgreSQL across tenant schemas + public).
-        Populated on explicit promote (POST /api/v1/venues/from-master-venue/{id}) or on
-        extraction-time MC_INHERIT unambiguous MATCH.</remarks>
-      </column>
-      <!-- analytics -->
-      <column name="last_used_in_sales_room_at" type="TIMESTAMP"/>
-      <!-- audit -->
-      <column name="created_by" type="UUID">
-        <constraints nullable="false"/>
-      </column>
+      <!-- Optional relation key to public.master_venue. App-level only — no DB FK
+           constraint, because cross-schema FKs are not supported across tenant
+           schemas and public. NULL when the tenant venue is not linked to a master. -->
+      <column name="master_venue_id" type="UUID"/>
       <column name="created_at" type="TIMESTAMP" defaultValueComputed="NOW()">
         <constraints nullable="false"/>
       </column>
@@ -619,47 +645,18 @@ The `TenantLiquibaseRunner` from `foundation-tenancy` applies `system/master.xml
       </column>
     </createTable>
 
-    <createIndex tableName="venues" indexName="idx_venues_embedding" using="ivfflat">
-      <column name="description_embedding vector_cosine_ops"/>
-    </createIndex>
-    <createIndex tableName="venues" indexName="idx_venues_fts" using="gin">
-      <column name="description_text"/>
-    </createIndex>
-    <createIndex tableName="venues" indexName="idx_venues_metadata" using="gin">
-      <column name="metadata jsonb_path_ops"/>
-    </createIndex>
-    <createIndex tableName="venues" indexName="idx_venues_location" using="gist">
-      <column name="location"/>
-    </createIndex>
     <createIndex tableName="venues" indexName="idx_venues_city">
       <column name="city"/>
-    </createIndex>
-    <createIndex tableName="venues" indexName="idx_venues_country_code">
-      <column name="country_code"/>
-    </createIndex>
-    <createIndex tableName="venues" indexName="idx_venues_profile_stage">
-      <column name="profile_stage"/>
     </createIndex>
     <createIndex tableName="venues" indexName="idx_venues_master_venue_id">
       <column name="master_venue_id"/>
     </createIndex>
-
-    <sql>
-      CREATE TRIGGER trg_venues_tsvector BEFORE INSERT OR UPDATE ON venues
-        FOR EACH ROW EXECUTE FUNCTION
-        tsvector_update_trigger(description_text, 'pg_catalog.english', name, display_name, description, address);
-    </sql>
+    <sql>CREATE INDEX idx_venues_name_lower ON venues (LOWER(name));</sql>
 
     <rollback>
-      <sql>DROP TRIGGER IF EXISTS trg_venues_tsvector ON venues;</sql>
+      <sql>DROP INDEX IF EXISTS idx_venues_name_lower;</sql>
       <dropIndex tableName="venues" indexName="idx_venues_master_venue_id"/>
-      <dropIndex tableName="venues" indexName="idx_venues_profile_stage"/>
-      <dropIndex tableName="venues" indexName="idx_venues_country_code"/>
       <dropIndex tableName="venues" indexName="idx_venues_city"/>
-      <dropIndex tableName="venues" indexName="idx_venues_location"/>
-      <dropIndex tableName="venues" indexName="idx_venues_metadata"/>
-      <dropIndex tableName="venues" indexName="idx_venues_fts"/>
-      <dropIndex tableName="venues" indexName="idx_venues_embedding"/>
       <dropTable tableName="venues"/>
     </rollback>
 
@@ -667,7 +664,11 @@ The `TenantLiquibaseRunner` from `foundation-tenancy` applies `system/master.xml
 </databaseChangeLog>
 ```
 
-### Changeset structure example — `venue_annotations` table
+Later changesets extend this table: `20261109130000-add-venue-embedding.xml` adds `embedding vector(768)` with an HNSW cosine index, `20261109140000-add-venue-metadata-items-gin.xml` adds a GIN index on `metadata->'items'`, and `20261114120000-add-venue-description.xml` adds the nullable `description` column.
+
+### Changeset structure example — `venue_text_contents` table
+
+This example shows the pgvector pattern: a nullable `venue_id` (a document exists before the venue is derived), an embedding column, and an HNSW cosine index.
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
@@ -677,25 +678,18 @@ The `TenantLiquibaseRunner` from `foundation-tenancy` applies `system/master.xml
     xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
                         http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.33.xsd">
 
-  <changeSet id="20260901000007-create-venue-annotations" author="iqkv">
+  <changeSet id="20261112130000-create-venue-text-contents" author="iqkv">
 
-    <createTable tableName="venue_annotations">
+    <createTable tableName="venue_text_contents">
       <column name="id" type="UUID">
         <constraints primaryKey="true" nullable="false"/>
       </column>
-      <column name="venue_id" type="UUID">
-        <constraints nullable="false" foreignKeyName="fk_annotations_venue" references="venues(id)"/>
-      </column>
-      <column name="annotation_type" type="VARCHAR(20)">
-        <constraints nullable="false"/>
-      </column>
-      <column name="text_value" type="TEXT"/>
-      <column name="color_hex" type="VARCHAR(7)"/>
-      <column name="numeric_value" type="NUMERIC(3,1)"/>
-      <column name="is_private" type="BOOLEAN" defaultValueBoolean="true">
-        <constraints nullable="false"/>
-      </column>
-      <column name="created_by" type="UUID">
+      <!-- Optional app-level FK to venues. No DB-level FK — the row may exist before the
+           venue is derived, and is linked by the processing worker. -->
+      <column name="venue_id" type="UUID"/>
+      <!-- Optional app-level reference to the venue_assets row this text came from. -->
+      <column name="source_asset_id" type="UUID"/>
+      <column name="content" type="TEXT">
         <constraints nullable="false"/>
       </column>
       <column name="created_at" type="TIMESTAMP" defaultValueComputed="NOW()">
@@ -706,29 +700,30 @@ The `TenantLiquibaseRunner` from `foundation-tenancy` applies `system/master.xml
       </column>
     </createTable>
 
-    <createIndex tableName="venue_annotations" indexName="idx_annotations_venue">
+    <createIndex tableName="venue_text_contents" indexName="idx_vtc_venue_id">
       <column name="venue_id"/>
     </createIndex>
-    <createIndex tableName="venue_annotations" indexName="idx_annotations_created_by">
-      <column name="venue_id"/>
-      <column name="created_by"/>
+    <createIndex tableName="venue_text_contents" indexName="idx_vtc_source_asset_id">
+      <column name="source_asset_id"/>
     </createIndex>
-    <createIndex tableName="venue_annotations" indexName="idx_annotations_type">
-      <column name="annotation_type"/>
-    </createIndex>
-    <!-- Case-insensitive index for tag lookup and dedup -->
+
+    <!-- Dimension 768 matches nomic-embed-text; change if the model changes. -->
+    <sql>ALTER TABLE venue_text_contents ADD COLUMN IF NOT EXISTS embedding vector(768)</sql>
+
+    <!-- HNSW cosine index; m=16 / ef_construction=64 are conservative defaults. -->
     <sql>
-      CREATE INDEX idx_annotations_tag_value
-        ON venue_annotations (LOWER(text_value))
-        WHERE annotation_type = 'TAG';
+      CREATE INDEX IF NOT EXISTS idx_vtc_embedding_hnsw
+      ON venue_text_contents
+      USING hnsw (embedding vector_cosine_ops)
+      WITH (m = 16, ef_construction = 64)
     </sql>
 
     <rollback>
-      <sql>DROP INDEX IF EXISTS idx_annotations_tag_value;</sql>
-      <dropIndex tableName="venue_annotations" indexName="idx_annotations_type"/>
-      <dropIndex tableName="venue_annotations" indexName="idx_annotations_created_by"/>
-      <dropIndex tableName="venue_annotations" indexName="idx_annotations_venue"/>
-      <dropTable tableName="venue_annotations"/>
+      <sql>DROP INDEX IF EXISTS idx_vtc_embedding_hnsw</sql>
+      <sql>ALTER TABLE venue_text_contents DROP COLUMN IF EXISTS embedding</sql>
+      <dropIndex tableName="venue_text_contents" indexName="idx_vtc_source_asset_id"/>
+      <dropIndex tableName="venue_text_contents" indexName="idx_vtc_venue_id"/>
+      <dropTable tableName="venue_text_contents"/>
     </rollback>
 
   </changeSet>
@@ -745,53 +740,36 @@ The `TenantLiquibaseRunner` from `foundation-tenancy` applies `system/master.xml
     xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
                         http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.33.xsd">
 
-  <changeSet id="20260901000002-create-venue-assets" author="iqkv">
+  <changeSet id="20261109150000-create-venue-assets" author="iqkv">
 
     <createTable tableName="venue_assets">
       <column name="id" type="UUID">
         <constraints primaryKey="true" nullable="false"/>
       </column>
       <column name="venue_id" type="UUID">
-        <constraints nullable="false" foreignKeyName="fk_assets_venue" references="venues(id)"/>
+        <constraints nullable="false" foreignKeyName="fk_venue_assets_venue"
+                     references="venues(id)" deleteCascade="true"/>
       </column>
-      <!-- classification -->
-      <column name="asset_type" type="VARCHAR(50)">
-        <constraints nullable="false"/>
-      </column>
-      <column name="photo_category" type="VARCHAR(30)"/>
-      <column name="display_order" type="SMALLINT" defaultValueNumeric="0">
+      <!-- Asset taxonomy shared with public.master_venue_asset: PHOTO, FLOOR_PLAN, … -->
+      <column name="asset_type" type="VARCHAR(50)"/>
+      <!-- Only set when asset_type is PHOTO. -->
+      <column name="photo_category" type="VARCHAR(50)"/>
+      <column name="display_order" type="INT" defaultValueNumeric="0">
         <constraints nullable="false"/>
       </column>
       <column name="label" type="VARCHAR(255)"/>
-      <!-- file -->
       <column name="file_name" type="VARCHAR(255)">
         <constraints nullable="false"/>
       </column>
-      <column name="content_type" type="VARCHAR(100)">
-        <constraints nullable="false"/>
-      </column>
-      <column name="size_bytes" type="BIGINT">
-        <constraints nullable="false"/>
-      </column>
-      <column name="s3_key" type="TEXT">
-        <constraints nullable="false"/>
-      </column>
-      <column name="cdn_url" type="TEXT"/>
-      <column name="thumbnail_s3_key" type="TEXT"/>
-      <column name="thumbnail_cdn_url" type="TEXT"/>
-      <!-- structured content -->
-      <column name="table_data" type="JSONB"/>
-      <!-- extraction -->
-      <column name="extracted_text" type="TEXT"/>
-      <column name="extracted_text_embedding" type="VECTOR(1536)"/>
-      <column name="extraction_status" type="VARCHAR(20)" defaultValue="PENDING">
-        <constraints nullable="false"/>
-      </column>
-      <!-- audit -->
+      <column name="content_type" type="VARCHAR(100)"/>
+      <column name="size_bytes" type="BIGINT"/>
+      <!-- Tenant-scoped S3/MinIO object key (embeds tenantKey, venueId and assetId). -->
+      <column name="s3_key" type="VARCHAR(512)"/>
+      <!-- IAM user id of the uploader. -->
       <column name="uploaded_by" type="UUID">
         <constraints nullable="false"/>
       </column>
-      <column name="uploaded_at" type="TIMESTAMP" defaultValueComputed="NOW()">
+      <column name="created_at" type="TIMESTAMP" defaultValueComputed="NOW()">
         <constraints nullable="false"/>
       </column>
       <column name="updated_at" type="TIMESTAMP" defaultValueComputed="NOW()">
@@ -799,27 +777,16 @@ The `TenantLiquibaseRunner` from `foundation-tenancy` applies `system/master.xml
       </column>
     </createTable>
 
-    <createIndex tableName="venue_assets" indexName="idx_assets_venue">
+    <!-- One row per asset of a venue, so re-uploading the same file name refreshes the
+         row instead of duplicating it. -->
+    <addUniqueConstraint tableName="venue_assets" columnNames="venue_id, file_name"
+                         constraintName="uq_venue_assets_venue_file"/>
+
+    <createIndex tableName="venue_assets" indexName="idx_venue_assets_venue">
       <column name="venue_id"/>
-    </createIndex>
-    <createIndex tableName="venue_assets" indexName="idx_assets_type">
-      <column name="asset_type"/>
-    </createIndex>
-    <!-- Composite: ordered gallery fetch per venue + category -->
-    <createIndex tableName="venue_assets" indexName="idx_assets_photo_category">
-      <column name="venue_id"/>
-      <column name="photo_category"/>
-      <column name="display_order"/>
-    </createIndex>
-    <createIndex tableName="venue_assets" indexName="idx_assets_embedding" using="ivfflat">
-      <column name="extracted_text_embedding vector_cosine_ops"/>
     </createIndex>
 
     <rollback>
-      <dropIndex tableName="venue_assets" indexName="idx_assets_embedding"/>
-      <dropIndex tableName="venue_assets" indexName="idx_assets_photo_category"/>
-      <dropIndex tableName="venue_assets" indexName="idx_assets_type"/>
-      <dropIndex tableName="venue_assets" indexName="idx_assets_venue"/>
       <dropTable tableName="venue_assets"/>
     </rollback>
 
@@ -827,56 +794,65 @@ The `TenantLiquibaseRunner` from `foundation-tenancy` applies `system/master.xml
 </databaseChangeLog>
 ```
 
+`20261111120000-alter-venue-assets-optional-venue-and-status.xml` later drops the `NOT NULL` on `venue_id` (a file is uploaded before its venue is derived) and adds `status VARCHAR(20)` defaulting to `UPLOADED` plus a nullable `failure_reason`. This changelog replaces `venue_documents` (created by `20261109120001` and dropped by `20261109150002`).
+
 ### Schema overview
 
 **Public schema (platform-owned, not tenant-scoped):**
 
-| Table                   | Key columns                                                                                                                                                                                                                                                                              | Notes                                                                                                                 |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `master_venue`          | `id` UUID PK, `name` VARCHAR(255), `address` TEXT, `city` VARCHAR(100), `location` GEOGRAPHY, `metadata` JSONB, `confidence` NUMERIC(3,2), `source` VARCHAR(50)                                                                                                                          | Platform seed data. Read-only to tenants. `metadata._schema_version` mandatory.                                       |
-| `master_venue_alias`    | `id` UUID PK, `master_venue_id` UUID FK, `alias` VARCHAR(255)                                                                                                                                                                                                                            | Alternative names for master venue deduplication                                                                      |
-| `master_venue_external` | `id` UUID PK, `master_venue_id` UUID FK, `provider` VARCHAR, `provider_external_id` VARCHAR, `raw_payload` JSONB, `confidence` NUMERIC, `crawled_at` TIMESTAMP                                                                                                                           | 1 MasterVenue ↔ N external provider records from Tagvenue, Cvent, etc.                                                |
-| `master_venue_asset`    | `id` UUID PK, `master_venue_id` UUID FK, `asset_type` VARCHAR(50), `photo_category` VARCHAR(50), `display_order` INT, `label` VARCHAR(255), `file_name` VARCHAR(255), `content_type` VARCHAR(100), `size_bytes` BIGINT, `s3_key` VARCHAR(512), `source_url` TEXT, `provider` VARCHAR(50) | 1 MasterVenue ↔ N assets. Photos and attachments; UNIQUE (`master_venue_id`, `file_name`) keeps re-ingest idempotent. |
+| Table                   | Key columns                                                                                                                                                                                                                                                                                        | Notes                                                                                         |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `master_venue`          | `id` UUID PK, `name` VARCHAR(255), `address` TEXT, `city` VARCHAR(100), `location_lat`/`location_lng` NUMERIC(9,6), `metadata` JSONB, `confidence` NUMERIC(3,2), `source` VARCHAR(50), `embedding` vector(768), `primary_photo_url` TEXT                                                           | Platform seed data. Read-only to tenants. `metadata._schema_version` mandatory.               |
+| `master_venue_alias`    | `id` UUID PK, `master_venue_id` UUID FK (cascade), `alias` VARCHAR(255), `created_at`                                                                                                                                                                                                              | Alternative names for master venue deduplication                                              |
+| `master_venue_external` | `id` UUID PK, `master_venue_id` UUID FK (cascade), `provider` VARCHAR(50), `provider_external_id` VARCHAR(255), `raw_payload` JSONB, `confidence` NUMERIC(3,2), `crawled_at` TIMESTAMP; UNIQUE (`provider`, `provider_external_id`)                                                                | 1 MasterVenue ↔ N external provider records (Tagvenue, Cvent, …)                              |
+| `master_venue_asset`    | `id` UUID PK, `master_venue_id` UUID FK (cascade), `asset_type` VARCHAR(50), `photo_category` VARCHAR(50), `display_order` INT, `label` VARCHAR(255), `file_name` VARCHAR(255), `content_type` VARCHAR(100), `size_bytes` BIGINT, `s3_key` VARCHAR(512), `source_url` TEXT, `provider` VARCHAR(50) | 1 MasterVenue ↔ N assets. UNIQUE (`master_venue_id`, `file_name`) keeps re-ingest idempotent. |
+| `shedlock`              | `name` VARCHAR(64) PK, `lock_until` TIMESTAMP, `locked_at` TIMESTAMP, `locked_by` VARCHAR(255)                                                                                                                                                                                                     | ShedLock single-flight locks for scheduled jobs                                               |
+
+`source` on `master_venue` is `platform_seed`, `admin_import`, or `web_scrape`.
 
 **Tenant schema `t_{tenantKey}` (tenant-owned):**
 
-| Table                   | Key columns                                                                                                                                                                                                                                                                                                                                                                                            | Owner                                       |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------- |
-| `venues`                | `id` UUID PK, `name` VARCHAR(255), `display_name` VARCHAR(255), `city` VARCHAR(100), `country_code` CHAR(2), `website_url` VARCHAR(500), `primary_photo_asset_id` UUID, `status` VARCHAR(20), `profile_stage` VARCHAR(20), `source` VARCHAR(20), `metadata` JSONB, `description_embedding` VECTOR(1536), `location` GEOGRAPHY, `master_venue_id` UUID nullable, `last_used_in_sales_room_at` TIMESTAMP | `docintelligence-catalog-service`           |
-| `venue_annotations`     | `id` UUID PK, `venue_id` UUID FK, `annotation_type` VARCHAR(20), `text_value` TEXT, `color_hex` VARCHAR(7), `numeric_value` NUMERIC(3,1), `is_private` BOOLEAN, `created_by` UUID                                                                                                                                                                                                                      | `docintelligence-catalog-service`           |
-| `venue_assets`          | `id` UUID PK, `venue_id` UUID FK, `asset_type` VARCHAR(50), `photo_category` VARCHAR(30), `display_order` SMALLINT, `label` VARCHAR(255), `cdn_url` TEXT, `thumbnail_cdn_url` TEXT, `table_data` JSONB, `extraction_status` VARCHAR(20), `extracted_text_embedding` VECTOR(1536), `uploaded_at` TIMESTAMP, `updated_at` TIMESTAMP                                                                      | `docintelligence-catalog-service`           |
-| `extraction_jobs`       | `id` UUID PK, `asset_id` UUID FK, `status` VARCHAR(20), `extractor_type` VARCHAR(50), `extracted_data` JSONB, `confidence_scores` JSONB                                                                                                                                                                                                                                                                | `docintelligence-catalog-processing-worker` |
-| `venue_metadata_events` | `id` UUID PK, `venue_id` UUID FK, `event_type` VARCHAR(50), `event_data` JSONB — append-only                                                                                                                                                                                                                                                                                                           | `docintelligence-catalog-service`           |
-| `item_vectors`          | `id` UUID PK, `content` TEXT, `metadata` JSONB, `embedding` VECTOR(1536) — Spring AI PgVectorStore table. Defined in the tenant changelog owned by `docintelligence-catalog-service`.                                                                                                                                                                                                                  | `docintelligence-catalog-processing-worker` |
-| `ai_cost_tracking`      | `id` UUID PK, `provider` VARCHAR(50), `model` VARCHAR(100), `tokens_used` INTEGER, `cost_usd` NUMERIC(10,6)                                                                                                                                                                                                                                                                                            | `docintelligence-catalog-processing-worker` |
+| Table                 | Key columns                                                                                                                                                                                                                                                                                                                                                               | DDL owner & row writers                                                             |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `venues`              | `id` UUID PK, `name` VARCHAR(255), `address` TEXT, `city` VARCHAR(100), `location_lat`/`location_lng` NUMERIC(9,6), `description` TEXT, `metadata` JSONB, `confidence` NUMERIC(3,2), `source` VARCHAR(50), `embedding` vector(768), `master_venue_id` UUID nullable, `created_at`/`updated_at` TIMESTAMP                                                                  | `docintelligence-catalog-service`; venue derivation writes by the processing worker |
+| `venue_assets`        | `id` UUID PK, `venue_id` UUID FK (nullable, cascade), `asset_type` VARCHAR(50), `photo_category` VARCHAR(50), `display_order` INT, `label` VARCHAR(255), `file_name` VARCHAR(255), `content_type` VARCHAR(100), `size_bytes` BIGINT, `s3_key` VARCHAR(512), `status` VARCHAR(20), `failure_reason` TEXT, `uploaded_by` UUID, timestamps; UNIQUE (`venue_id`, `file_name`) | `docintelligence-catalog-service`; `status` advanced by the processing worker       |
+| `venue_text_contents` | `id` UUID PK, `venue_id` UUID nullable, `source_asset_id` UUID nullable, `content` TEXT, `label` VARCHAR(512), `embedding` vector(768), `created_at`/`updated_at` TIMESTAMP                                                                                                                                                                                               | `docintelligence-catalog-service`; rows written by the processing worker            |
+| `venue_chat_sessions` | `id` UUID PK, `user_id` UUID, `title` VARCHAR(255), `model` VARCHAR(128), `created_at`/`updated_at` TIMESTAMP                                                                                                                                                                                                                                                             | `docintelligence-catalog-service` (`venueask` slice)                                |
+| `venue_chat_messages` | `id` UUID PK, `session_id` UUID, `role` VARCHAR(32), `content` TEXT, `sources` JSONB, `created_at` TIMESTAMP                                                                                                                                                                                                                                                              | `docintelligence-catalog-service` (`venueask` slice)                                |
+| `venue_smart_notes`   | `id` UUID PK, `venue_id` UUID, `title` VARCHAR(500), `content` TEXT, `color` VARCHAR(50), `tags` TEXT[], `author_id` UUID, `linked_asset_id` UUID, `sort_order` INTEGER, `pinned` BOOLEAN, timestamps                                                                                                                                                                     | `docintelligence-catalog-service`                                                   |
 
 ### Index strategy
 
-| Table               | Index name                   | Type    | Column(s)                                 | Purpose                                                     |
-| ------------------- | ---------------------------- | ------- | ----------------------------------------- | ----------------------------------------------------------- |
-| `venues`            | `idx_venues_embedding`       | IVFFlat | `description_embedding`                   | Semantic search                                             |
-| `venues`            | `idx_venues_fts`             | GIN     | `description_text`                        | Full-text search (name, display_name, description, address) |
-| `venues`            | `idx_venues_metadata`        | GIN     | `metadata jsonb_path_ops`                 | JSONB attribute filters                                     |
-| `venues`            | `idx_venues_location`        | GIST    | `location`                                | Geo-spatial queries                                         |
-| `venues`            | `idx_venues_city`            | btree   | `city`                                    | City filter in search and list views                        |
-| `venues`            | `idx_venues_country_code`    | btree   | `country_code`                            | Country filter                                              |
-| `venues`            | `idx_venues_profile_stage`   | btree   | `profile_stage`                           | Filter by enrichment stage; onboarding dashboards           |
-| `venues`            | `idx_venues_master_venue_id` | btree   | `master_venue_id`                         | Cross-source search dedup                                   |
-| `venue_annotations` | `idx_annotations_venue`      | btree   | `venue_id`                                | FK lookup, all annotations for a venue                      |
-| `venue_annotations` | `idx_annotations_created_by` | btree   | `venue_id, created_by`                    | Member's own annotations per venue                          |
-| `venue_annotations` | `idx_annotations_type`       | btree   | `annotation_type`                         | Filter by type (TAG, NOTE, etc.)                            |
-| `venue_annotations` | `idx_annotations_tag_value`  | btree   | `LOWER(text_value)` WHERE TAG             | Case-insensitive tag lookup and dedup                       |
-| `venue_assets`      | `idx_assets_venue`           | btree   | `venue_id`                                | FK lookup                                                   |
-| `venue_assets`      | `idx_assets_type`            | btree   | `asset_type`                              | Filter by type                                              |
-| `venue_assets`      | `idx_assets_photo_category`  | btree   | `venue_id, photo_category, display_order` | Ordered photo gallery fetch per category                    |
-| `venue_assets`      | `idx_assets_embedding`       | IVFFlat | `extracted_text_embedding`                | Chunk-level vector search                                   |
-| `extraction_jobs`   | `idx_jobs_asset`             | btree   | `asset_id`                                | FK lookup                                                   |
-| `extraction_jobs`   | `idx_jobs_status`            | btree   | `status`                                  | Queue polling                                               |
-| `metadata_events`   | `idx_metadata_events_venue`  | btree   | `venue_id, occurred_at DESC`              | Timeline queries                                            |
-| `metadata_events`   | `idx_metadata_events_source` | btree   | `source_id, source_type`                  | Provenance lookup                                           |
-| `item_vectors`      | `idx_vectors_embedding`      | IVFFlat | `embedding`                               | Vector similarity search                                    |
-| `item_vectors`      | `idx_vectors_asset`          | btree   | `(metadata->>'asset_id')`                 | Fast sweep on `asset.deleted` event                         |
-| `ai_cost_tracking`  | `idx_ai_cost_month`          | btree   | `DATE_TRUNC('month', created_at)`         | Monthly cost rollup                                         |
+| Table                   | Index name                            | Type  | Column(s)                                 | Purpose                                                |
+| ----------------------- | ------------------------------------- | ----- | ----------------------------------------- | ------------------------------------------------------ |
+| `venues`                | `idx_venues_city`                     | btree | `city`                                    | City filter in search and list views                   |
+| `venues`                | `idx_venues_master_venue_id`          | btree | `master_venue_id`                         | Cross-source search dedup                              |
+| `venues`                | `idx_venues_name_lower`               | btree | `LOWER(name)`                             | Case-insensitive name lookup                           |
+| `venues`                | `idx_venues_embedding_hnsw`           | HNSW  | `embedding vector_cosine_ops`             | Semantic search (m=16, ef_construction=64)             |
+| `venues`                | `idx_venues_metadata_items_gin`       | GIN   | `(metadata->'items') jsonb_ops`           | JSONB item containment filters the query planner emits |
+| `venue_assets`          | `uq_venue_assets_venue_file`          | btree | `venue_id, file_name` (UNIQUE)            | Re-upload idempotency                                  |
+| `venue_assets`          | `idx_venue_assets_venue`              | btree | `venue_id`                                | FK lookup, gallery fetch per venue                     |
+| `venue_text_contents`   | `idx_vtc_venue_id`                    | btree | `venue_id`                                | FK lookup per venue                                    |
+| `venue_text_contents`   | `idx_vtc_source_asset_id`             | btree | `source_asset_id`                         | FK lookup per source asset                             |
+| `venue_text_contents`   | `idx_vtc_embedding_hnsw`              | HNSW  | `embedding vector_cosine_ops`             | Chunk-level semantic search (m=16, ef_construction=64) |
+| `venue_chat_sessions`   | `idx_vcs_user_id`                     | btree | `user_id`                                 | List a member's sessions                               |
+| `venue_chat_messages`   | `idx_vcm_session_id`                  | btree | `session_id`                              | Load the turns of one session                          |
+| `venue_smart_notes`     | `idx_vsn_venue_id`                    | btree | `venue_id`                                | FK lookup                                              |
+| `venue_smart_notes`     | `idx_vsn_venue_id_sort`               | btree | `venue_id, sort_order, created_at`        | Default sort order                                     |
+| `venue_smart_notes`     | `idx_vsn_author_id`                   | btree | `author_id`                               | Notes by author                                        |
+| `venue_smart_notes`     | `idx_vsn_venue_id_pinned`             | btree | `venue_id` WHERE `pinned = true`          | Partial index for pinned-note badge counts             |
+| `venue_smart_notes`     | `idx_vsn_tags_gin`                    | GIN   | `tags`                                    | Array containment (`@>`) on tags                       |
+| `master_venue`          | `idx_master_venue_city`               | btree | `city`                                    | City filter                                            |
+| `master_venue`          | `idx_master_venue_name_lower`         | btree | `LOWER(name)`                             | Case-insensitive name lookup                           |
+| `master_venue`          | `idx_master_venue_embedding_hnsw`     | HNSW  | `embedding vector_cosine_ops`             | Semantic search (m=16, ef_construction=64)             |
+| `master_venue`          | `idx_master_venue_metadata_items_gin` | GIN   | `(metadata->'items') jsonb_ops`           | JSONB item containment filters                         |
+| `master_venue_alias`    | `idx_master_venue_alias_venue`        | btree | `master_venue_id`                         | FK lookup                                              |
+| `master_venue_alias`    | `idx_master_venue_alias_alias_lower`  | btree | `LOWER(alias)`                            | Case-insensitive alias lookup                          |
+| `master_venue_external` | `idx_master_venue_external_venue`     | btree | `master_venue_id`                         | FK lookup                                              |
+| `master_venue_external` | `uq_master_venue_external_identity`   | btree | `provider, provider_external_id` (UNIQUE) | One external identity resolves to one master venue     |
+| `master_venue_asset`    | `uq_master_venue_asset_venue_file`    | btree | `master_venue_id, file_name` (UNIQUE)     | Re-ingest idempotency                                  |
+| `master_venue_asset`    | `idx_master_venue_asset_venue`        | btree | `master_venue_id`                         | FK lookup                                              |
+| `shedlock`              | primary key                           | btree | `name`                                    | ShedLock single-flight lock lookup                     |
 
 ### Cross-schema access rules
 
@@ -884,19 +860,18 @@ PostgreSQL schema-per-tenant means `public.master_venue` lives in a different sc
 
 **Rules (enforced at code review + MyBatis mapper audit):**
 
-1. **Only four mapper interfaces may reference `public.` schema-qualified names explicitly:**
-   - `MasterVenueQueryMapper` (search branch B): read-only SELECT with a fixed column whitelist
-   - `MasterVenueMatcherMapper` (extraction-time MC_INHERIT merge): same qualified reads
-   - `MasterCatalogAdminMapper` (`PLATFORM_ADMIN` only): reads + writes `public.master_venue` / aliases / external / assets
-   - `MasterVenueAssetMapper` (master venue ingestion): reads + writes `public.master_venue_asset` only
+1. **Only the master-catalog mappers reference `public.` schema-qualified names explicitly** (the tenant mappers use unqualified names that resolve through `search_path`):
+   - `MasterVenueMapper` — reads/writes `public.master_venue` and `public.master_venue_external`
+   - `MasterVenueExternalMapper` — reads/writes `public.master_venue_external`
+   - `MasterVenueAssetMapper` — reads/writes `public.master_venue_asset`
 
-   These mapper interfaces and their XML are a shared artifact (`com.iqkv:docintelligence-venue`) consumed by all three Java services ([D16](../roadmap/decisions/D16-shared-artifacts.md)), so the rule above is enforced at code review rather than by which repository a mapper lives in.
+   These interfaces and their XML live in the shared artifact `com.iqkv:docintelligence-venue` ([D16](../roadmap/decisions/D16-shared-artifacts.md)) and are consumed by the Java services through `classpath*:mappers/**/*.xml`, so the rule is enforced at code review rather than by which repository a mapper lives in. `master_venue_alias` currently has no mapper.
 
-2. **Single-statement cross-schema `JOIN` / `UNION ALL` is forbidden.** Cross-source merging always happens in the `VenueSearchOrchestrator` app-layer (see [search.md](search.md)), never in SQL.
+2. **Single-statement cross-schema `JOIN` / `UNION ALL` is forbidden.** Cross-source merging happens in the application layer (see [search.md](search.md)), never in SQL. No mapper performs a cross-schema join today.
 
 3. **No cross-schema DDL-level FK constraints.** The `venues.master_venue_id → master_venue.id` reference is application-enforced only.
 
-4. **Role-level hardening (pre-production):** The `docintelligence-catalog-service` connection pool holds `SELECT` on `public.master_venue` / aliases / external / assets. `INSERT / UPDATE / DELETE` on `public` tables is revoked; only the `master_venue_admin` connection holds write grants.
+4. **Role-level hardening (design target, not implemented).** The intent is that the `docintelligence-catalog-service` connection pool holds only `SELECT` on `public.master_venue*`, with `INSERT / UPDATE / DELETE` revoked, and a separate `master_venue_admin` connection holding write grants for the master-venue worker. No such role split exists in the changelogs or datasource config yet.
 
 ---
 

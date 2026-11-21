@@ -14,7 +14,7 @@
 | [services.md](services.md)                       | Service decomposition, table ownership and code-sharing rules, S3 layout                                                             |
 | [aggregation.md](aggregation.md)                 | Metadata aggregation, conflict resolution, FIFO race-condition prevention                                                            |
 | [master-venue.md](master-venue.md)               | Master Venue Catalog — cold start, alias normalisation, MC_INHERIT merge algorithm                                                   |
-| [etl-pipeline.md](etl-pipeline.md)               | ETL pipeline (parse → transform → load), Spring AI stages, processing SLAs                                                           |
+| [etl-pipeline.md](etl-pipeline.md)               | ETL pipeline — trigger, content-type extraction strategies, ordered filter chain, embedding backfill, processing SLAs                |
 | [search.md](search.md)                           | Search architecture — keyword, semantic, geo, hybrid, cross-source orchestration                                                     |
 | [api.md](api.md)                                 | REST API surface — all endpoints, DTOs, error responses                                                                              |
 | [events.md](events.md)                           | RabbitMQ event contracts, plan entitlement mapping                                                                                   |
@@ -45,16 +45,18 @@ Shortlisty is a new product service built **on top of the iQ Key Value foundatio
 
 No service declares a compile dependency on another service, so no service can break another's build or release. Event payloads and Liquibase changelogs live inside the service that owns them. Code that is not a contract between services is shared through published libraries instead of copied: `com.iqkv:docintelligence-venue` carries the venue model and its MyBatis persistence layer, `com.iqkv:foundation-mybatis-util` carries the shared type handlers (`JsonTypeHandler`, `PgVectorTypeHandler`, `StringArrayTypeHandler`, `UuidTypeHandler`). See [D16](../roadmap/decisions/D16-shared-artifacts.md).
 
-- `docintelligence-catalog-service` — **infrastructure skeleton + master venue catalog slice implemented.** Full domain: tenant-scoped venue CRUD, assets, metadata, search, plan enforcement — future sprints. What is running: `SecurityConfig`, `TenantExtractionFilter`, `TenantProvisioningConsumer`, `AllTenantsKeyProvider`, full `mastervenue` slice (public read API + admin CRUD + admin semantic search), Liquibase system and tenant changelog scaffold. See [roadmap-decisions.md § Before sprint 1](roadmap-decisions.md).
-- `docintelligence-catalog-processing-worker` — **infrastructure skeleton only.** All processing pipeline classes (`AssetExtractionConsumer`, `VenueMetadataEnricher`, `MasterVenueMatcher`, etc.) are future sprint work. The worker starts up, wires MyBatis/MinIO/RabbitMQ/Spring AI infrastructure, and does nothing else. See [roadmap-decisions.md § Before sprint 1](roadmap-decisions.md).
-- `docintelligence-master-venue-worker` — Spring Boot service. Runs master venue import jobs triggered by `admin.master-venue.import.*` RabbitMQ events. Applies reviewed scraper batches to `public.master_venue*`. No tenant interaction. Not yet implemented.
-- Standalone scrapers (`docintelligence-mc-ingest-<source>-scraper`) — Node.js. Produce one folder per venue (`venue.json` plus downloaded `assets/`) and upload the batch to S3. Run on demand, not deployed as persistent services. Not yet implemented.
+- `docintelligence-catalog-service` — **implemented.** The full catalog API is live: tenant venue CRUD and semantic search, two-phase presigned asset upload, venue-less asset import, AI venue enrichment, venue ask/chat (one-shot ask plus persistent chat sessions), venue text contents, venue smart notes, and the master venue catalog (tenant read-only read API + platform-admin CRUD + admin semantic search) on both the tenant and admin surfaces. Supporting infrastructure is in place: `SecurityConfig`, `TenantExtractionFilter`, `TenantProvisioningConsumer`, `AllTenantsKeyProvider`, MyBatis/MinIO/Ollama wiring, and the Liquibase system and tenant changelogs. Plan entitlement enforcement is designed, not implemented. See [api.md](api.md).
+- `docintelligence-catalog-processing-worker` — **implemented venue asset pipeline.** Consumes `venue.asset.uploaded`, downloads the object from MinIO, routes it through a content-type extraction strategy (Apache Tika plus Ollama `llama3.2` classification), derives and links the tenant venue, runs the post-extraction filter chain (including the `MasterVenueMatchService` name-match gap-fill), captures text contents, embeds venues and text contents with Ollama `nomic-embed-text`, publishes an uploader notification, and runs ShedLock-guarded embedding backfills. The full `MC_INHERIT` merge, extraction-job lifecycle, and metadata aggregation described in [etl-pipeline.md](etl-pipeline.md) are designed, not implemented. See [etl-pipeline.md](etl-pipeline.md).
+- `docintelligence-master-venue-worker` — Spring Boot service. **Implemented** as a scheduled ingest worker: it polls the ingest directory shared with the scraper (`iqkv.ingest.dir`, default `/data/mc-ingest`) and upserts each record into `public.master_venue*`. No tenant interaction and no migrations. See [master-venue.md](master-venue.md).
+- Standalone scrapers (`docintelligence-mc-ingest-<source>-scraper`) — Node.js. The `tagvenue` scraper is **implemented**: it produces one folder per venue (`venue.json` plus downloaded `assets/`) in the shared ingest directory. Not deployed as a persistent service.
 
 **New infrastructure introduced by Shortlisty:**
 
-- pgvector extension on existing PostgreSQL (not a new service)
-- PostGIS extension on existing PostgreSQL (not a new service)
-- IBM Docling (optional self-hosted container, Phase 2 only)
+- Ollama — self-hosted inference for chat (`llama3.2`) and embeddings (`nomic-embed-text`, 768 dims)
+- pgvector extension on existing PostgreSQL (not a new service), used for `vector(768)` columns with HNSW cosine indexes
+- IBM Docling (optional self-hosted container, Phase 2 only — not implemented)
+
+> PostGIS is not used. Master and tenant venues store coordinates as `location_lat` / `location_lng` `NUMERIC(9,6)` because geo distance is not needed yet and PostGIS is not installed in the Docker or Helm Postgres images.
 
 ---
 
@@ -62,19 +64,19 @@ No service declares a compile dependency on another service, so no service can b
 
 | Concern                    | Decision                                                                                                         | Rationale                                                                                                                                         |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Document parsing           | Apache Tika via Spring AI `TikaDocumentReader`                                                                   | 1000+ formats, DWG support, in-process parsing, zero extra infra                                                                                  |
-| PDF layout / tables        | IBM Docling (Phase 2, self-hosted)                                                                               | State-of-the-art table reconstruction, MIT license, zero per-page cost                                                                            |
-| AI framework               | Spring AI 2.0                                                                                                    | Java-native, provider-agnostic, ETL pipeline built-in, Micrometer integration                                                                     |
-| LLM (extraction)           | OpenAI GPT-4o                                                                                                    | Best structured output + multimodal (vision for images/floor plans)                                                                               |
-| Embeddings                 | OpenAI text-embedding-3-small                                                                                    | 1536 dims, $0.02/1M tokens, good quality/cost ratio                                                                                               |
+| Document parsing           | Apache Tika                                                                                                      | 1000+ formats, in-process parsing, zero extra infra                                                                                               |
+| PDF layout / tables        | IBM Docling (Phase 2, self-hosted — not implemented)                                                             | State-of-the-art table reconstruction, MIT license, zero per-page cost                                                                            |
+| AI framework               | Spring AI (Ollama starter, `spring-ai-starter-model-ollama`)                                                     | Java-native, provider-agnostic, Micrometer integration                                                                                            |
+| LLM (extraction)           | Ollama `llama3.2` (self-hosted)                                                                                  | No third-party data egress, no per-token cost, local dev parity ([D12](../roadmap/decisions/D12-self-hosted-inference-stack.md))                  |
+| Embeddings                 | Ollama `nomic-embed-text`                                                                                        | 768 dims, self-hosted, no per-token cost                                                                                                          |
 | Vector store               | pgvector (PostgreSQL extension)                                                                                  | No new service, transactional, tenant-isolated via schema                                                                                         |
 | Full-text search           | PostgreSQL tsvector                                                                                              | Unified with relational data, no new service                                                                                                      |
-| Geo search                 | PostGIS (PostgreSQL extension)                                                                                   | No new service                                                                                                                                    |
+| Geo search                 | `location_lat` / `location_lng` `NUMERIC(9,6)`                                                                   | PostGIS is not installed in the platform Postgres images; distance filtering is not needed yet                                                    |
 | Async processing           | RabbitMQ (existing foundation)                                                                                   | Priority queues, DLQ, already in platform                                                                                                         |
 | File storage               | S3 / MinIO (existing foundation)                                                                                 | Presigned URL pattern already proven in IAM                                                                                                       |
 | Independent services (MVP) | No service declares a compile dependency on another; event payloads and changelogs stay with their owner service | Code that is not a contract between services is shared as a published artifact, not copied ([D16](../roadmap/decisions/D16-shared-artifacts.md)). |
 
-Full rationale and competitor analysis: see [`../business/Digital_Sales_Room_for_Events/comparison.md`](../business/Digital_Sales_Room_for_Events/comparison.md).
+Full rationale and competitor analysis: see [`comparison.md`](../business/comparison.md).
 
 ---
 
@@ -151,7 +153,7 @@ try {
 **`SecurityConfig` pattern** (implemented in `docintelligence-catalog-service`; identical structure expected in every consumer service):
 
 ```java
-package com.iqkv.docintelligence.catalog.api.security;
+package com.iqkv.docintelligence.catalogservice.infrastructure.config;
 
 @Configuration
 @EnableWebSecurity
@@ -241,15 +243,15 @@ Key points:
 
 ### REST controllers
 
-**Pattern 1 — Tenant-scoped (standard).** Controller at `/api/v1/venues/**`. `TenantExtractionFilter` sets `TenantContext` from JWT before the request hits the controller. No tenant path variable.
+**Pattern 1 — Tenant-scoped (standard).** Controller at `/api/v1/catalog/venues/**`. `TenantExtractionFilter` sets `TenantContext` from JWT before the request hits the controller. No tenant path variable.
 
-> **Implementation status:** Tenant-scoped venue controllers are a future sprint. The pattern below is the agreed design. The only implemented tenant-scoped path today is `TenantProvisioningConsumer` (messaging, not HTTP).
+> **Implementation status:** Tenant-scoped venue controllers are implemented — `VenueRestResource`, `VenueAssetRestResource`, `VenueAssetImportRestResource`, `VenueEnrichmentAssistRestResource`, `VenueTextContentRestResource`, `VenueSmartNoteRestResource` and the `venueask` slice all serve `/api/v1/catalog/venues/**`. The pattern below is the agreed design, illustrated with a reduced excerpt.
 
 ```java
-package com.iqkv.docintelligence.catalog.api.rest;
+package com.iqkv.docintelligence.catalogservice.venue;
 
 @RestController
-@RequestMapping("/api/v1/venues")
+@RequestMapping("/api/v1/catalog/venues")
 @Tag(name = "Venues", description = "Venue management")
 @SecurityRequirement(name = "bearerAuth")
 @PreAuthorize("hasAnyAuthority('TENANT_OWNER', 'ADMIN', 'MEMBER')")
@@ -301,7 +303,7 @@ public class AdminMasterVenueRestResource {
 All DTOs are Java **records**, grouped in a single `{Domain}Dtos.java` container class. Response wrappers for lists include `items` and `totalElements` — no Spring `Page<T>` in API responses.
 
 ```java
-package com.iqkv.docintelligence.catalog.api.dto;
+package com.iqkv.docintelligence.catalogservice.venue.dto;
 
 public final class VenueDtos {
     private VenueDtos() {}
@@ -331,7 +333,7 @@ public final class VenueDtos {
 ### MyBatis mapper pattern
 
 ```java
-package com.iqkv.docintelligence.catalog.persistence;
+package com.iqkv.docintelligence.venue;
 
 @Mapper
 public interface VenueMapper {

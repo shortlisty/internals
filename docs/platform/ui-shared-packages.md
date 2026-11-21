@@ -5,6 +5,8 @@
 > consumed by `foundation-ui-blank`, `foundation-ui-app`, and `foundation-ui-platform-admin`
 > as independent microservice frontends.
 
+> **Implementation status:** Not implemented. The `@shortlisty/ui-types` package does not exist, the prototype `packages/ui-types/` folder has not been created, and there is no `foundation-ui-blank` app. Neither `foundation-ui-app` nor `foundation-ui-platform-admin` carries a `venue-management` or `deal-workspace` addon. Everything below is the intended layout.
+
 ---
 
 ## Related documents

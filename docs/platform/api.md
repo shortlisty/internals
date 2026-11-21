@@ -1,515 +1,535 @@
 # Shortlisty — API Surface
 
-> **Audience:** Engineers.
-> **Purpose:** Full REST API for `docintelligence-catalog-service` — all endpoints, request/response DTOs, error responses, and platform conventions.
+> **Audience:** Engineering.
+> **Purpose:** The REST API that `docintelligence-catalog-service` actually serves: the tenant venue surface, the master-catalog read and admin surfaces, the asset, text-content, smart-note and enrichment surfaces, the retrieval-augmented ask and chat surfaces, plus conventions and error responses.
 
 ---
 
 ## Related documents
 
 - [architecture-overview.md](architecture-overview.md) — REST controller patterns, DTO pattern, authority strings
-- [data-model.md](data-model.md) — domain types and enums referenced in DTOs
-- [search.md](search.md) — search modes, `scope` parameter, hybrid RRF details
-- [services.md](services.md) — presigned URL upload flow, S3 key structure
-- [events.md](events.md) — events published when assets are confirmed / deleted
-- [ui-venue-management.md](ui-venue-management.md) — UI integration, asset gallery, annotations
-- [ui-deal-workspace.md](ui-deal-workspace.md) — proposal and client board UI integration
+- [data-model.md](data-model.md) — domain tables and the JSONB `metadata` document referenced in DTOs
+- [search.md](search.md) — keyword and semantic search modes in depth
+- [master-venue.md](master-venue.md) — the master catalog read and admin surfaces
+- [services.md](services.md) — two-phase presigned URL upload flow, S3 key layout
+- [events.md](events.md) — the `venue.asset.uploaded` event published when an asset is confirmed
+- [ui-venue-management.md](ui-venue-management.md) — UI integration for the venue screens
+- [roadmap-decisions.md](roadmap-decisions.md) — proposals, client board and plan gating that are not built yet
 
 ---
 
 ## Platform conventions
 
-All endpoints follow platform conventions based on the actual implementation in `foundation-cms-service` and `foundation-iam-service`:
+All endpoints live under the service's own base path and follow one set of conventions.
 
-- Base path: `/api/v1` — always versioned
-- All endpoints require `Bearer` JWT unless marked **public**
-- `POST` (create) → `201 Created` with resource body
-- `GET` (read) → `200 OK`
-- `PUT` (full replace) → `200 OK`
-- `PATCH` (partial update) → `200 OK`
+- Base path: `/api/v1/catalog` — every path in this document is relative to it.
+- All endpoints require a `Bearer` JWT except the public ping (`GET /api/v1/catalog/ping`), `/actuator/**` and the Swagger paths.
+- `POST` (create) → `201 Created` with the resource body
+- `GET`, `PUT` (full replace), `PATCH` (partial update) → `200 OK`
 - `DELETE` → `204 No Content`
-- Paginated responses: custom wrapper records (e.g. `VenueSummaryListResponse(items, totalElements)`) — not Spring's `Page<T>`
-- Error responses: RFC 7807 `ProblemDetail`, `type = about:blank`, includes `correlationId` and `requestId` extension properties
-- Authority strings are bare — `MEMBER`, `ADMIN`, `TENANT_OWNER` (never `ROLE_` prefixed)
-- Tenant context set automatically by `TenantExtractionFilter` from JWT `tenant_id` claim — no tenant path variable on regular tenant-scoped endpoints
+- List responses are custom wrapper records `{ items: [...], totalElements: n }` — never Spring's `Page<T>`.
+- Error responses are RFC 7807 `ProblemDetail`, `type = about:blank`, with `instance` set to the request URI and two extension properties: `correlationId` (from the MDC, set by `CorrelationIdFilter`) and `requestId`.
+- Authority strings are bare — `MEMBER`, `TENANT_OWNER`, `ADMIN`, `PLATFORM_ADMIN` (never `ROLE_`-prefixed).
+- Tenant context is resolved by `TenantExtractionFilter` from the `X-Tenant-ID` header (an 8-character alphanumeric tenant key) or the JWT `tenant_id` claim, then applied by `MyBatisSchemaInterceptor` as `SET search_path TO t_{tenantKey}, public`. Tenant-scoped endpoints carry no tenant path variable.
+- Platform-admin endpoints live under `/api/v1/catalog/admin/**`, require `PLATFORM_ADMIN`, and are skipped by `TenantExtractionFilter`; each request is scoped from a `{tenantKey}` path variable.
 
 ---
 
 ## Venues
 
-Base: `/api/v1/venues`
+Base: `/api/v1/catalog/venues` — the tenant's own venue records. Tenant context required.
 
-| Method   | Path                                 | Authority               | Status | Notes                                                                                               |
-| -------- | ------------------------------------ | ----------------------- | ------ | --------------------------------------------------------------------------------------------------- |
-| `GET`    | `/`                                  | `MEMBER`                | 200    | Hybrid search + filter. `scope=TENANT_ONLY\|MASTER_CATALOG_ONLY\|BOTH` (default `TENANT_ONLY`)      |
-| `POST`   | `/`                                  | `MEMBER`                | 201    | Enforces `max_venues` plan limit before insert                                                      |
-| `GET`    | `/{id}`                              | `MEMBER`                | 200    | Full detail with consolidated metadata. 404 if not found or different tenant.                       |
-| `PATCH`  | `/{id}`                              | `MEMBER`                | 200    | Partial update — null fields ignored                                                                |
-| `DELETE` | `/{id}`                              | `ADMIN`, `TENANT_OWNER` | 204    | Soft delete: sets `status = ARCHIVED`. Hard delete: admin endpoint (Phase 3)                        |
-| `POST`   | `/from-master-venue/{masterVenueId}` | `MEMBER`                | 201    | Explicit promote from Master Catalog. Idempotent: re-promote returns the existing tenant venue row. |
+Reads, creates and updates require `MEMBER`, `TENANT_OWNER` or `ADMIN`; deletes require `TENANT_OWNER` or `ADMIN`. Every response is the safe projection: `confidence`, `source` and the raw provenance of `metadata` are not exposed (the `metadata` document itself is readable and writable because tenants own their venue metadata).
+
+| Method   | Path               | Authority                       | Status | Notes                                                                                |
+| -------- | ------------------ | ------------------------------- | ------ | ------------------------------------------------------------------------------------ |
+| `GET`    | `/`                | `MEMBER`/`TENANT_OWNER`/`ADMIN` | 200    | Keyword search + exact-city filter + offset pagination. See parameters below.        |
+| `GET`    | `/{id}`            | `MEMBER`/`TENANT_OWNER`/`ADMIN` | 200    | Safe projection. 404 when it does not exist.                                         |
+| `GET`    | `/search/semantic` | `MEMBER`/`TENANT_OWNER`/`ADMIN` | 200    | AI planner + cosine ranking over embedded venues. See [search.md](search.md).        |
+| `POST`   | `/`                | `MEMBER`/`TENANT_OWNER`/`ADMIN` | 201    | Creates a venue in the active tenant schema. Curation fields get ingestion defaults. |
+| `PUT`    | `/{id}`            | `MEMBER`/`TENANT_OWNER`/`ADMIN` | 200    | Full replace of the tenant-visible fields. Curation fields are left untouched.       |
+| `PATCH`  | `/{id}`            | `MEMBER`/`TENANT_OWNER`/`ADMIN` | 200    | Partial update. `null` means "leave unchanged".                                      |
+| `PATCH`  | `/{id}/metadata`   | `MEMBER`/`TENANT_OWNER`/`ADMIN` | 200    | Replaces the full `metadata` document. No delta merge.                               |
+| `DELETE` | `/{id}`            | `TENANT_OWNER`/`ADMIN`          | 204    | Permanent delete. 404 when it does not exist.                                        |
+| `DELETE` | `/`                | `TENANT_OWNER`/`ADMIN`          | 204    | Bulk delete from an id list (max 100). Idempotent: unknown ids are ignored.          |
 
 ### Search parameters (`GET /`)
 
-| Parameter       | Type              | Description                                                           |
-| --------------- | ----------------- | --------------------------------------------------------------------- |
-| `search`        | string            | Natural language or keyword query — triggers hybrid mode              |
-| `scope`         | enum              | `TENANT_ONLY`, `MASTER_CATALOG_ONLY`, `BOTH` (default: `TENANT_ONLY`) |
-| `status`        | enum              | `DRAFT`, `ACTIVE`, `ARCHIVED`                                         |
-| `profile_stage` | enum              | `SEEDED`, `ENRICHED`, `CURATED`, `READY`                              |
-| `city`          | string            | Exact city filter (btree index)                                       |
-| `country_code`  | string (ISO 3166) | Two-letter country filter                                             |
-| `capacity`      | integer           | Minimum total capacity                                                |
-| `lat`, `lng`    | decimal           | Centre point for geo-spatial search                                   |
-| `radius_km`     | decimal           | Radius from lat/lng (requires both to be set)                         |
-| `amenities`     | string[]          | Required amenity codes (comma-separated)                              |
-| `catering`      | enum              | Catering policy filter                                                |
-| `page`          | integer (0-based) | Default: 0                                                            |
-| `size`          | integer           | Default: 20, max: 100                                                 |
-| `sort`          | string            | e.g. `name,asc` or `relevance` (default when `search` present)        |
+| Parameter | Type    | Description                                                         |
+| --------- | ------- | ------------------------------------------------------------------- |
+| `search`  | string  | Free text matched case-insensitively against name, address and city |
+| `city`    | string  | Exact city filter, compared case-insensitively                      |
+| `sortBy`  | string  | `name`, or omit for most recently added (default)                   |
+| `sortDir` | string  | `asc` (default when `sortBy` is set) or `desc`                      |
+| `limit`   | integer | Maximum rows to return. Default 20                                  |
+| `offset`  | integer | Zero-based row offset. Default 0                                    |
+
+### Semantic search parameters (`GET /search/semantic`)
+
+| Parameter | Type    | Description                                                              |
+| --------- | ------- | ------------------------------------------------------------------------ |
+| `q`       | string  | Required. Natural-language query                                         |
+| `city`    | string  | Optional explicit city filter; overrides the city the AI planner derives |
+| `limit`   | integer | Maximum rows to return. Default 20, capped at 100                        |
 
 ### DTOs
 
 ```java
-CreateVenueRequest
-  name (required), address, city, country_code, website_url,
-  display_name, description, source
+VenuePublicWriteRequest          // POST / and PUT /{id}
+  name (required), description, address, city,
+  locationLat, locationLng, masterVenueId (nullable)
 
-UpdateVenueRequest
-  All fields optional — null fields ignored (PATCH semantics).
-  display_name, name, address, city, country_code, website_url,
-  description, status, primary_photo_asset_id
+VenuePublicPatchRequest          // PATCH /{id}
+  name, description, address, city, locationLat, locationLng, masterVenueId
+  // null = leave unchanged; masterVenueId can be set but not cleared to null via PATCH
 
-VenueResponse
-  id, name, display_name, address, city, country_code, location,
-  website_url, description, primary_photo_url,
-  status, profile_stage, source,
-  metadata (consolidated), metadata_sources, metadata_aggregated_at,
-  master_venue_id (nullable), last_used_in_sales_room_at,
-  asset_count, created_by, created_at, updated_at
+VenueMetadataPatchRequest        // PATCH /{id}/metadata
+  metadata (required)            // the full serialised MetadataDocument JSON, never a delta
 
-VenueSummaryView
-  id, name, display_name, city, country_code,
-  status, profile_stage, source,
-  primary_photo_url,                  // resolved server-side from primary_photo_asset_id
-  capacity_max_total (int nullable),  // resolved server-side from metadata
-  catering_policy (string nullable),  // resolved server-side from metadata
-  master_venue_id (nullable),
-  last_used_in_sales_room_at,
-  created_at, updated_at
+VenuePublicResponse              // single record
+  id, name, description, address, city, locationLat, locationLng,
+  primaryPhotoUrl, metadata, masterVenueId, createdAt, updatedAt
 
-VenueSummaryListResponse
+VenueSummaryView                 // list item
+  id, name, city, locationLat, locationLng,
+  primaryPhotoUrl, masterVenueId, createdAt, updatedAt
+
+VenueListResponse
   items: List<VenueSummaryView>, totalElements: long
+
+VenuePublicSemanticSearchResult  // semantic list item
+  id, name, address, city, locationLat, locationLng,
+  primaryPhotoUrl, masterVenueId, createdAt, updatedAt, similarity  // similarity in [0,1]
+
+VenueSemanticSearchFilters       // echoed back on semantic search
+  city, venueTypes[], minCapacity, maxCapacity,
+  cateringPolicy, amenities[], accessible   // null/empty = filter not applied
+
+VenuePublicSemanticSearchResponse
+  items: List<VenuePublicSemanticSearchResult>, totalElements: long,
+  appliedFilters: VenueSemanticSearchFilters
+
+VenueBulkDeleteRequest           // DELETE /
+  ids: List<UUID>  // 1..100
 ```
+
+There is no `status`, `profile_stage`, `country_code`, `source` or `confidence` field on the tenant venue surface.
 
 ---
 
-## Master venues (MEMBER read)
+## Master venues (tenant read)
 
-Base: `/api/v1/venues/master-venues`
+Base: `/api/v1/catalog/master-venues` — read-only view of the platform master catalog. Class-level `MEMBER` authority.
 
-Read-only public projection for tenant members. Write/edit/delete lives under Platform Admin API.
+Writes live only on the platform admin API. Every response is the safe projection: `confidence`, `source`, the raw `metadata` document and the ingestion provenance (`sourceUrl`, `provider`) are not exposed.
 
-| Method | Path    | Authority | Status | Notes                                                                                      |
-| ------ | ------- | --------- | ------ | ------------------------------------------------------------------------------------------ |
-| `GET`  | `/`     | `MEMBER`  | 200    | Keyword search + structured filters + pagination. Safe projection only.                    |
-| `GET`  | `/{id}` | `MEMBER`  | 200    | Safe projection only — no confidence scores or admin fields. 404 if not found or ARCHIVED. |
-
-### Search parameters (`GET /`)
-
-| Parameter      | Type              | Description                                                       |
-| -------------- | ----------------- | ----------------------------------------------------------------- |
-| `search`       | string            | Keyword query against name, aliases, city, address (GIN tsvector) |
-| `city`         | string            | Exact city filter (btree index)                                   |
-| `country_code` | string (ISO 3166) | Two-letter country filter                                         |
-| `capacity`     | integer           | Minimum total capacity (`metadata.capacity.max_total`)            |
-| `lat`, `lng`   | decimal           | Centre point for geo-spatial search                               |
-| `radius_km`    | decimal           | Radius from lat/lng (requires both to be set)                     |
-| `amenities`    | string[]          | Required amenity codes (comma-separated)                          |
-| `catering`     | enum              | Catering policy filter                                            |
-| `page`         | integer (0-based) | Default: 0                                                        |
-| `size`         | integer           | Default: 20, max: 100                                             |
-| `sort`         | string            | `name,asc`, `city,asc`, `capacity,desc` (default: `name,asc`)     |
-
-No semantic search on master venues in MVP — keyword + structured + geo only. Semantic search over master venue is Phase 2 (see [roadmap-decisions.md](roadmap-decisions.md)).
+| Method | Path           | Authority | Status | Notes                                                                              |
+| ------ | -------------- | --------- | ------ | ---------------------------------------------------------------------------------- |
+| `GET`  | `/`            | `MEMBER`  | 200    | Keyword search + exact-city filter + pagination. Same parameters as `GET /venues`. |
+| `GET`  | `/{id}`        | `MEMBER`  | 200    | Safe projection. 404 when it does not exist.                                       |
+| `GET`  | `/{id}/assets` | `MEMBER`  | 200    | Photos and attachments, ordered by display order.                                  |
+| `GET`  | `/{id}/photos` | `MEMBER`  | 200    | The `PHOTO` subset of `/{id}/assets` the gallery renders.                          |
 
 ### DTOs
 
 ```java
-MasterVenuePublicResponse        // single record — GET /{id}
-  id, name, aliases[], address, city, country_code, location,
-  metadata (safe projection), created_at, last_synced_at
+MasterVenuePublicResponse
+  id, name, address, city, locationLat, locationLng,
+  primaryPhotoUrl, createdAt, updatedAt
 
-MasterVenueSummaryView           // list item — GET /
-  id, name, city, country_code, location,
-  capacity_max_total (int nullable),   // resolved server-side from metadata
-  catering_policy (string nullable),   // resolved server-side from metadata
-  aliases[],
-  created_at, last_synced_at
+MasterVenueSummaryView
+  id, name, city, locationLat, locationLng,
+  primaryPhotoUrl, createdAt, updatedAt
 
-MasterVenueSummaryListResponse
+MasterVenueListResponse
   items: List<MasterVenueSummaryView>, totalElements: long
-```
 
-Safe projection excludes: `confidence`, `quality_score`, `admin_notes`, `last_verified_at`, any internal dedup or scraper fields.
+MasterVenueAssetView
+  id, assetType, photoCategory, displayOrder, label,
+  fileName, contentType, sizeBytes, s3Key, createdAt, updatedAt
+
+MasterVenueAssetListResponse
+  items: List<MasterVenueAssetView>, totalElements: long
+```
 
 ---
 
-## Assets
+## Venue assets
 
-Base: `/api/v1/venues/{venueId}/assets`
+Base: `/api/v1/catalog/venues/{venueId}/assets` — tenant upload and management of a venue's photos and attachments. Class-level `TENANT_OWNER` or `MEMBER`; delete requires `TENANT_OWNER` or `ADMIN`.
 
-Upload uses the two-phase presigned URL pattern (no multipart to the service). Full S3 key layout in [services.md § 4a](services.md).
+Upload uses the two-phase presigned URL pattern: `initiate` mints the presigned S3 PUT URL and asset id, the client uploads directly to MinIO, then `confirm` validates the object and persists the row. No multipart body reaches the service. The full S3 key layout is in [services.md](services.md).
 
-| Method   | Path            | Authority               | Status | Notes                                                                     |
-| -------- | --------------- | ----------------------- | ------ | ------------------------------------------------------------------------- |
-| `GET`    | `/`             | `MEMBER`                | 200    | Query: `type=`, `category=`. Returns `VenueAssetSummary[]` — no tableData |
-| `GET`    | `/{id}`         | `MEMBER`                | 200    | Full asset including `tableData` (if present)                             |
-| `POST`   | `/initiate`     | `MEMBER`                | 201    | Returns `asset_id` + presigned S3 PUT URL (15 min TTL)                    |
-| `POST`   | `/{id}/confirm` | `MEMBER`                | 200    | Marks asset ready, publishes `asset.uploaded`                             |
-| `PATCH`  | `/{id}`         | `MEMBER`                | 200    | Update `label`, `photo_category`, `display_order`                         |
-| `DELETE` | `/{id}`         | `ADMIN`, `TENANT_OWNER` | 204    | Deletes asset record + S3 object + associated vectors                     |
-
-Enforces `max_assets_per_venue` plan limit at `POST /initiate`.
-`video_support` feature checked when `asset_type = VIDEO`.
-`cad_support` feature checked when `asset_type = CAD_FILE`.
-
-### Asset query parameters (`GET /`)
-
-| Parameter  | Type | Description                                                     |
-| ---------- | ---- | --------------------------------------------------------------- |
-| `type`     | enum | Filter by `AssetType` — `PHOTO`, `FLOOR_PLAN`, `PDF_DECK`, etc. |
-| `category` | enum | Filter by `PhotoCategory` — only meaningful when `type=PHOTO`   |
+| Method   | Path                | Authority               | Status | Notes                                                                     |
+| -------- | ------------------- | ----------------------- | ------ | ------------------------------------------------------------------------- |
+| `POST`   | `/initiate`         | `TENANT_OWNER`/`MEMBER` | 200    | Returns `assetId`, presigned PUT URL, `objectKey`, `expiresInMinutes`.    |
+| `POST`   | `/{id}/confirm`     | `TENANT_OWNER`/`MEMBER` | 200    | Validates the object and persists the asset metadata.                     |
+| `GET`    | `/count`            | `TENANT_OWNER`/`MEMBER` | 200    | Total, photo and document counts via database `COUNT` queries.            |
+| `GET`    | `/`                 | `TENANT_OWNER`/`MEMBER` | 200    | All assets of the venue, ordered by display order.                        |
+| `GET`    | `/photos`           | `TENANT_OWNER`/`MEMBER` | 200    | `PHOTO` assets with a presigned `sourceUrl` for direct rendering.         |
+| `GET`    | `/{id}`             | `TENANT_OWNER`/`MEMBER` | 200    | Single asset.                                                             |
+| `GET`    | `/{id}/preview-url` | `TENANT_OWNER`/`MEMBER` | 200    | Short-lived presigned GET URL for inline preview (images and PDFs).       |
+| `GET`    | `/master-photos`    | `TENANT_OWNER`/`MEMBER` | 200    | Photos of the linked master venue; empty list when the venue has no link. |
+| `DELETE` | `/{id}`             | `TENANT_OWNER`/`ADMIN`  | 204    | Deletes the row and removes the object (storage removal is best-effort).  |
 
 ### DTOs
 
 ```java
-InitiateUploadRequest
-  file_name (required), content_type (required), size_bytes (required),
-  asset_type (required): PHOTO | FLOOR_PLAN | PDF_DECK | SPEC_SHEET |
-                          MENU | PRICE_LIST | DATA_TABLE | VIDEO | CAD_FILE | MISC
-  photo_category (required when asset_type = PHOTO):
-    EXTERIOR | INTERIOR | SETUP | DETAIL | CATERING | OUTDOOR | TEAM | OTHER
-  label (optional): human-readable label
+InitiateAssetUploadRequest
+  fileName (required, <=255), contentType (required, <=100), sizeBytes (required, positive)
 
-InitiateUploadResponse
-  asset_id (UUID), upload_url (presigned S3 PUT, 15 min), expires_at
+InitiateAssetUploadResponse
+  assetId, presignedUploadUrl, objectKey, expiresInMinutes
 
-VenueAssetSummary             // list / gallery view — fast, no tableData
-  id, venue_id, asset_type, photo_category, display_order, label,
-  file_name, size_bytes, cdn_url, thumbnail_cdn_url,
-  extraction_status, uploaded_at
+ConfirmAssetUploadRequest
+  objectKey (required), fileName (required),
+  assetType (required, <=50), photoCategory (<=50), displayOrder, label (<=255)
+  // content type and size are read back from the stored object, not sent here
 
-VenueAsset                    // full detail — includes tableData
-  ...all VenueAssetSummary fields...
-  content_type, table_data (AssetTableData | null), uploaded_by
+VenueAssetResponse
+  id, venueId, assetType, photoCategory, displayOrder, label,
+  fileName, contentType, sizeBytes, s3Key,
+  uploadedBy, status, failureReason, createdAt, updatedAt
 
-AssetTableData
-  headers: string[], rows: string[][], source_sheet: string | null,
-  row_count: int, parsed_at: timestamp
+VenueAssetListResponse
+  items: List<VenueAssetResponse>, totalElements: long
 
-UpdateAssetRequest
-  label (optional), photo_category (optional), display_order (optional)
+VenueAssetPublicResponse
+  id, venueId, assetType, photoCategory, displayOrder, label,
+  fileName, contentType, sizeBytes, sourceUrl, uploadedBy, createdAt, updatedAt
+
+VenueAssetPublicListResponse
+  items: List<VenueAssetPublicResponse>, totalElements: long
+
+VenueAssetPreviewUrlResponse
+  assetId, url, contentType, fileName, expiresInMinutes
+
+VenueAssetCountResponse
+  venueId, total, photos, documents
 ```
+
+`assetType` values observed in the code include `PHOTO`, `FLOOR_PLAN`, `PDF_DECK`, `SPEC_SHEET`, `MENU`, `PRICE_LIST`, `DATA_TABLE`, `VIDEO`, `CAD_FILE`, `MISC`. `photoCategory` values include `EXTERIOR`, `INTERIOR`, `SETUP`, `DETAIL`, `CATERING`, `OUTDOOR`, `TEAM`, `OTHER`. The asset `status` values include `UPLOADED`, `PARSING`, `EXTRACTED`, `FAILED`.
 
 ---
 
-## Annotations
+## Venue-less asset import
 
-Base: `/api/v1/venues/{venueId}/annotations`
+Base: `/api/v1/catalog/venue-assets` — imports an asset before a venue exists, then links it later. The asset is created with no owning venue.
 
-Personal context added by agent members — notes, tags, ratings, bookmarks.
+| Method | Path            | Status | Notes                                                                      |
+| ------ | --------------- | ------ | -------------------------------------------------------------------------- |
+| `POST` | `/initiate`     | 200    | Same presigned flow, but no venue id.                                      |
+| `POST` | `/{id}/confirm` | 200    | Persists the asset with `venue` null and status `UPLOADED`.                |
+| `GET`  | `/{id}`         | 200    | Polls processing status: `UPLOADED` → `PARSING` → `EXTRACTED` or `FAILED`. |
 
-| Method   | Path    | Authority | Status | Notes                                     |
-| -------- | ------- | --------- | ------ | ----------------------------------------- |
-| `GET`    | `/`     | `MEMBER`  | 200    | Returns annotations visible to caller     |
-| `POST`   | `/`     | `MEMBER`  | 201    | Create annotation                         |
-| `PATCH`  | `/{id}` | `MEMBER`  | 200    | Update text/color/is_private — owner only |
-| `DELETE` | `/{id}` | `MEMBER`  | 204    | Soft delete — owner only                  |
+---
+
+## Venue text contents
+
+Base: `/api/v1/catalog/venue-text-contents` — raw or markdown text chunks, extracted from documents or entered by hand. Reads require `MEMBER`, `TENANT_OWNER` or `ADMIN`; writes require `TENANT_OWNER` or `ADMIN`.
+
+| Method   | Path                     | Authority                       | Status | Notes                                                               |
+| -------- | ------------------------ | ------------------------------- | ------ | ------------------------------------------------------------------- |
+| `GET`    | `/`                      | `MEMBER`/`TENANT_OWNER`/`ADMIN` | 200    | Keyword search over content, optional `venueId` filter, pagination. |
+| `GET`    | `/venue/{venueId}/count` | `MEMBER`/`TENANT_OWNER`/`ADMIN` | 200    | Database `COUNT`. No rows loaded.                                   |
+| `GET`    | `/venue/{venueId}`       | `MEMBER`/`TENANT_OWNER`/`ADMIN` | 200    | All rows of a venue, oldest first.                                  |
+| `GET`    | `/{id}`                  | `MEMBER`/`TENANT_OWNER`/`ADMIN` | 200    | Single row.                                                         |
+| `GET`    | `/search/semantic`       | `MEMBER`/`TENANT_OWNER`/`ADMIN` | 200    | Cosine ranking over embedded rows.                                  |
+| `POST`   | `/`                      | `TENANT_OWNER`/`ADMIN`          | 201    | `venueId` optional; the row may be linked later.                    |
+| `PATCH`  | `/{id}`                  | `TENANT_OWNER`/`ADMIN`          | 200    | Partial update of label and content.                                |
+| `POST`   | `/{id}/link`             | `TENANT_OWNER`/`ADMIN`          | 200    | Sets `venueId` on a venue-less row.                                 |
+| `DELETE` | `/{id}`                  | `TENANT_OWNER`/`ADMIN`          | 204    | Permanent delete.                                                   |
 
 ### DTOs
 
 ```java
-CreateAnnotationRequest
-  annotation_type (required): NOTE | TAG | RATING | BOOKMARK | INTERNAL_FLAG
-  text_value (required for NOTE, TAG)
-  color_hex (optional, for TAG and INTERNAL_FLAG)
-  numeric_value (required for RATING, 0.0–5.0)
-  is_private (optional, default: true)
+VenueTextContentWriteRequest
+  venueId (optional), sourceAssetId (optional), label, content (required)
 
-UpdateAnnotationRequest
-  text_value, color_hex, is_private — all optional, null ignored
+VenueTextContentPatchRequest
+  label, content        // only non-null fields are overwritten
 
-AnnotationResponse
-  id, venue_id, annotation_type, text_value, color_hex, numeric_value,
-  is_private, created_by, created_at, updated_at
+VenueTextContentLinkRequest
+  venueId
+
+VenueTextContentResponse
+  id, venueId, sourceAssetId, label, content, createdAt, updatedAt
+
+VenueTextContentListResponse
+  items: List<VenueTextContentResponse>, totalElements: long
+
+VenueTextContentSemanticSearchResult
+  id, venueId, sourceAssetId, label, content, createdAt, updatedAt, similarity
+
+VenueTextContentSemanticSearchResponse
+  items: List<VenueTextContentSemanticSearchResult>, totalElements: long
+
+VenueTextContentCountResponse
+  venueId, total
 ```
+
+Semantic search parameters: `q` (required), `venueId` (optional), `limit` (default 20, capped at 100).
 
 ---
 
-## Metadata
+## Venue smart notes
 
-Base: `/api/v1/venues/{venueId}/metadata`
+Base: `/api/v1/catalog/venue-smart-notes` — user-authored sticky notes attached to a venue. Reads and creates require `MEMBER`, `TENANT_OWNER` or `ADMIN`. Edits (patch and pin) are limited to the note's author, with a `TENANT_OWNER`/`ADMIN` override for any note. Deletes require `TENANT_OWNER` or `ADMIN`. The author is recorded from the JWT `user_id` claim, never from the request body.
 
-| Method  | Path               | Authority | Status | Notes                                                            |
-| ------- | ------------------ | --------- | ------ | ---------------------------------------------------------------- |
-| `GET`   | `/`                | `MEMBER`  | 200    | Consolidated metadata + per-field provenance                     |
-| `PATCH` | `/{field}`         | `MEMBER`  | 200    | Manual override — sets source = `MANUAL_OVERRIDE`, re-aggregates |
-| `GET`   | `/{field}/history` | `MEMBER`  | 200    | Full extraction + override history for a single field            |
+| Method   | Path                     | Authority                       | Status | Notes                                                    |
+| -------- | ------------------------ | ------------------------------- | ------ | -------------------------------------------------------- |
+| `GET`    | `/venue/{venueId}`       | `MEMBER`/`TENANT_OWNER`/`ADMIN` | 200    | Ordered by `sort_order` then `created_at`. Params below. |
+| `GET`    | `/venue/{venueId}/count` | `MEMBER`/`TENANT_OWNER`/`ADMIN` | 200    | Database `COUNT`.                                        |
+| `GET`    | `/{id}`                  | `MEMBER`/`TENANT_OWNER`/`ADMIN` | 200    | Single note.                                             |
+| `GET`    | `/{id}/asset`            | `MEMBER`/`TENANT_OWNER`/`ADMIN` | 200    | The asset linked to the note. 404 when none.             |
+| `POST`   | `/`                      | `MEMBER`/`TENANT_OWNER`/`ADMIN` | 201    | Author taken from the JWT.                               |
+| `PATCH`  | `/{id}`                  | `MEMBER`/`TENANT_OWNER`/`ADMIN` | 200    | Author, or `TENANT_OWNER`/`ADMIN`.                       |
+| `PUT`    | `/{id}/pinned`           | `MEMBER`/`TENANT_OWNER`/`ADMIN` | 200    | Toggle the pin flag. Author, or `TENANT_OWNER`/`ADMIN`.  |
+| `DELETE` | `/{id}`                  | `TENANT_OWNER`/`ADMIN`          | 204    | Permanent delete.                                        |
+
+List parameters: `direction` (sort direction for `created_at`), `pinned` (true = pinned only, false = unpinned only, omit = all).
 
 ### DTOs
 
 ```java
-MetadataResponse
-  fields: map<string, MetadataFieldResponse>, aggregated_at, conflict_count
+VenueSmartNoteCreateRequest
+  venueId (required), title, content, color, tags[],
+  linkedAssetId, sortOrder (default 0), pinned (default false)
 
-MetadataOverrideRequest
-  value (required), reason (optional)
+VenueSmartNotePatchRequest
+  title, content, color, tags[], linkedAssetId, sortOrder, pinned   // null = leave unchanged
 
-MetadataFieldResponse
-  field, value, confidence, source_type, source_id, updated_at
+VenueSmartNoteSetPinnedRequest
+  pinned
 
-MetadataEventResponse
-  event_type, source_type, source_id, value, confidence,
-  occurred_at, created_by
+VenueSmartNoteResponse
+  id, venueId, title, content, color, tags[],
+  authorId, linkedAssetId, sortOrder, pinned, createdAt, updatedAt
+
+VenueSmartNoteListResponse
+  items: List<VenueSmartNoteResponse>, totalElements: long
+
+VenueSmartNoteCountResponse
+  venueId, total
 ```
 
 ---
 
-## Extraction jobs
+## Venue enrichment (fill-from-source)
 
-Base: `/api/v1/venues/{venueId}/extractions`
+Base: `/api/v1/catalog/venues/{venueId}/enrichment` — AI-assisted extraction of one metadata field from a preloaded source document, for the UI "fill from source" flow. Class-level `TENANT_OWNER` or `MEMBER`.
 
-Read-only. Jobs are created internally when `asset.uploaded` is consumed.
+| Method | Path       | Authority               | Status | Notes                                                                           |
+| ------ | ---------- | ----------------------- | ------ | ------------------------------------------------------------------------------- |
+| `POST` | `/extract` | `TENANT_OWNER`/`MEMBER` | 200    | Extracts the value of one `{group, field}` from one `sourceTextId`.             |
+| `POST` | `/apply`   | `TENANT_OWNER`/`MEMBER` | 200    | Merges accepted `{group, field, value}` patches into the venue metadata. No AI. |
 
-| Method | Path       | Authority | Status | Notes                                            |
-| ------ | ---------- | --------- | ------ | ------------------------------------------------ |
-| `GET`  | `/`        | `MEMBER`  | 200    | All jobs for venue, ordered by `started_at DESC` |
-| `GET`  | `/{jobId}` | `MEMBER`  | 200    | Single job status + extracted data if completed  |
-
-```java
-ExtractionJobResponse
-  id, asset_id, status, extractor_type,
-  confidence_scores (map<string, double>),
-  started_at, completed_at, error_message
-```
-
----
-
-## Proposals
-
-Base: `/api/v1/venues/proposals`
-
-Deal Workspace — planner assembles venue shortlists, sends to client for review and approval.
-
-| Method  | Path              | Authority               | Status | Notes                                                             |
-| ------- | ----------------- | ----------------------- | ------ | ----------------------------------------------------------------- |
-| `GET`   | `/`               | `MEMBER`                | 200    | Paginated list. Params: `status=`, `owner_id=`, `page=`, `size=`  |
-| `POST`  | `/`               | `MEMBER`                | 201    | Create proposal. Enforces `max_proposals` plan limit.             |
-| `GET`   | `/{id}`           | `MEMBER`                | 200    | Full proposal + venue list                                        |
-| `PATCH` | `/{id}`           | `MEMBER`                | 200    | Update title, clientName, clientEmail, eventDate, brandingEnabled |
-| `POST`  | `/{id}/share`     | `MEMBER`                | 200    | Generate / refresh `shareToken` → returns `shareUrl`              |
-| `PATCH` | `/{id}/owner`     | `TENANT_OWNER`, `ADMIN` | 200    | Reassign owner. `ownerId` is mandatory — cannot be set to null.   |
-| `POST`  | `/{id}/archive`   | `MEMBER`                | 200    | Set `status = ARCHIVED`                                           |
-| `GET`   | `/{id}/events`    | `MEMBER`                | 200    | Append-only event log. Params: `page=`, `size=`                   |
-| `GET`   | `/{id}/snapshot`  | `MEMBER`                | 200    | Locked snapshot — only available when `status = APPROVED`         |
-| `POST`  | `/{id}/ai-assist` | `MEMBER`                | 200    | AI-suggested response for a client question                       |
-
-### Proposal venues
-
-Base: `/api/v1/venues/proposals/{proposalId}/venues`
-
-| Method   | Path      | Authority | Status | Notes                                            |
-| -------- | --------- | --------- | ------ | ------------------------------------------------ |
-| `POST`   | `/`       | `MEMBER`  | 201    | Add venue to proposal                            |
-| `PATCH`  | `/{pvId}` | `MEMBER`  | 200    | Update `order`, `exposed_fields`, `planner_note` |
-| `DELETE` | `/{pvId}` | `MEMBER`  | 204    | Remove venue from proposal                       |
-
-### Proposal labels
-
-Base: `/api/v1/venues/proposals/{proposalId}/labels`
-
-| Method   | Path                                 | Authority | Status | Notes                                |
-| -------- | ------------------------------------ | --------- | ------ | ------------------------------------ |
-| `GET`    | `/`                                  | `MEMBER`  | 200    | All labels for proposal              |
-| `POST`   | `/`                                  | `MEMBER`  | 201    | Create colored label                 |
-| `PATCH`  | `/{labelId}`                         | `MEMBER`  | 200    | Update label text or color           |
-| `DELETE` | `/{labelId}`                         | `MEMBER`  | 204    | Remove label (unassigns from venues) |
-| `POST`   | `/../venues/{pvId}/labels/{labelId}` | `MEMBER`  | 201    | Assign label to proposal venue       |
-| `DELETE` | `/../venues/{pvId}/labels/{labelId}` | `MEMBER`  | 204    | Remove label from proposal venue     |
+`/extract` degrades gracefully: when the model is unreachable, the AI flag is off, the source cannot be resolved, or the source holds no value, it returns `found=false` rather than an error.
 
 ### DTOs
 
 ```java
-CreateProposalRequest
-  title (required), client_name (required), client_email,
-  event_date, branding_enabled (default: false)
+VenueFieldExtractionRequest
+  group (required), field (required), fieldLabel, valueType,
+  allowedValues[], sourceTextId, currentValue
 
-UpdateProposalRequest
-  title, client_name, client_email, event_date, branding_enabled — all optional
+VenueFieldExtractionResponse
+  group, field, value, evidence, found
 
-ProposalResponse
-  id, tenant_id, title, client_name, client_email, status,
-  branding_enabled, share_url,
-  owner_id, owner_name, owner_email,
-  event_date, approved_at, approved_by_client_name,
-  snapshot_id (nullable), created_by, created_at, updated_at
+VenueEnrichmentApplyRequest
+  patches: List<VenueEnrichmentSuggestion>
 
-ProposalSummary
-  id, title, client_name, status, share_url, event_date,
-  owner_id, owner_name, approved_at, venue_count,
-  last_client_activity_at, created_at, updated_at
-
-ProposalVenueRequest
-  venue_id (required), order (required), exposed_fields (string[]), planner_note
-
-ProposalVenueResponse
-  id, proposal_id, venue_id, order, exposed_fields,
-  planner_note, client_preference, client_note,
-  venue_snapshot (ProposalVenueSnapshot), created_at, updated_at
-
-ProposalLabelRequest
-  key (required), display_text (required), color_hex (required)
-
-ProposalLabelResponse
-  id, proposal_id, key, display_text, color_hex
-
-AIAssistRequest
-  proposal_venue_id (required), question (required)
-
-AIAssistResponse
-  suggested_text, source_citations (list<{asset_id, asset_name, excerpt}>), confidence
-
-ProposalSnapshotResponse
-  id, proposal_id, venues (list), client_name, approved_at,
-  owner_name, owner_email, tenant_name, event_log (list<ProposalEventResponse>)
-
-ProposalEventResponse
-  id, event_type, actor_type, actor_name, payload, occurred_at
+VenueEnrichmentSuggestion
+  group (required), field (required), value (required)
 ```
 
 ---
 
-## Client board (public — no auth)
+## Venue ask (RAG)
 
-Base: `/api/v1/venues/share/{token}`
+Base: `/api/v1/catalog/venues` — retrieval-augmented question answering over the tenant's own venue data, grounded in the venue profile, its text-content chunks and its assets. Class-level `TENANT_OWNER` or `MEMBER`. Every answer carries the sources it was grounded in; when the AI feature is off or the model is unreachable the surface degrades to `answered=false` rather than failing.
 
-No JWT required. Server resolves tenant from the share token. Exposes only `exposed_fields` per venue — server-enforced, not UI-only.
+| Method | Path                 | Authority               | Status | Notes                                                                  |
+| ------ | -------------------- | ----------------------- | ------ | ---------------------------------------------------------------------- |
+| `POST` | `/{venueId}/ask`     | `TENANT_OWNER`/`MEMBER` | 200    | Answers a question grounded in one venue's data.                       |
+| `GET`  | `/{venueId}/context` | `TENANT_OWNER`/`MEMBER` | 200    | The same retrieval without any model call, so the UI can preload it.   |
+| `POST` | `/ask`               | `TENANT_OWNER`/`MEMBER` | 200    | Answers a question grounded in the ranked list of the tenant's venues. |
 
-| Method  | Path                        | Status | Notes                                                          |
-| ------- | --------------------------- | ------ | -------------------------------------------------------------- |
-| `GET`   | `/`                         | 200    | Full board with venues (exposed fields only)                   |
-| `PATCH` | `/venues/{pvId}/preference` | 200    | Client sets `SHORTLISTED                                       | CONSIDERING | DECLINED` |
-| `POST`  | `/venues/{pvId}/notes`      | 201    | Client adds a question or comment                              |
-| `POST`  | `/approve`                  | 200    | Client approves — triggers `PROPOSAL_APPROVED` + snapshot lock |
+### DTOs
 
 ```java
-ClientBoardResponse
-  proposal_id, title, owner_name, owner_email,
-  branding_enabled, agency_logo_url (nullable),
-  venues (list<ClientVenueView>)
+VenueAskRequest
+  question (required), maxSources
 
-ClientVenueView
-  proposal_venue_id, order,
-  name, city, primary_photo_url,
-  exposed_metadata (only fields in exposed_fields),
-  labels (list<ProposalLabelResponse>),
-  client_preference, client_note
+VenueAskResponse
+  venueId, answer, sources[], answered, model
 
-ClientPreferenceRequest
-  preference (required): SHORTLISTED | CONSIDERING | DECLINED
+VenueAskSource
+  sourceTextId, assetId, label, snippet, page, similarity
 
-ClientNoteRequest
-  text (required)
+VenueListAskRequest
+  question (required), city, limit
 
-ClientApproveRequest
-  client_name (required)   // captured for snapshot
+VenueListAskResponse
+  answer, venues[], appliedFilters, answered, model
+
+VenueListAskVenue
+  id, name, city, primaryPhotoUrl, similarity
+
+VenueContextResponse
+  venue: VenuePublicResponse,
+  sources: VenueTextContentListResponse,
+  assets: VenueAssetListResponse
+```
+
+---
+
+## Venue chat
+
+Base: `/api/v1/catalog/chat` — conversational chat over the tenant's venue catalogue. Class-level `TENANT_OWNER` or `MEMBER`. Sessions and messages live in the active tenant schema and are owned by the authenticated user; a session belonging to another user resolves to 404.
+
+The routes mirror the AI chat client contract so the venue UI can point at this service by swapping the endpoint base only.
+
+| Method   | Path                             | Authority               | Status | Notes                                                                          |
+| -------- | -------------------------------- | ----------------------- | ------ | ------------------------------------------------------------------------------ |
+| `POST`   | `/`                              | `TENANT_OWNER`/`MEMBER` | 200    | Send one message. Null `sessionId` starts a new session.                       |
+| `GET`    | `/sessions`                      | `TENANT_OWNER`/`MEMBER` | 200    | The caller's sessions, most recently updated first. Params: `limit`, `offset`. |
+| `GET`    | `/sessions/{sessionId}/messages` | `TENANT_OWNER`/`MEMBER` | 200    | The session's messages, oldest first. Params: `limit`, `offset`.               |
+| `DELETE` | `/sessions/{sessionId}`          | `TENANT_OWNER`/`MEMBER` | 204    | Deletes the session and all of its messages.                                   |
+
+### DTOs
+
+```java
+SendMessageRequest
+  sessionId (nullable), venueId (optional grounding), content (required),
+  model, persona (optional overlay key)
+
+ChatResponse
+  sessionId, sessionTitle, reply, model, timestamp, sources[]
+
+SessionResponse
+  id, userId, title, model, createdAt, updatedAt
+
+SessionListResponse
+  items: List<SessionResponse>, totalElements: long
+
+MessageResponse
+  id, sessionId, role, content, createdAt, sources[]
+
+MessageListResponse
+  items: List<MessageResponse>, totalElements: long
 ```
 
 ---
 
 ## Platform admin API
 
-Base: `/api/v1/venues/admin/master-venues`
+Two admin surfaces, both `PLATFORM_ADMIN` only and both skipped by `TenantExtractionFilter`.
 
-**Authority required:** `PLATFORM_ADMIN` only.
+### Master venues
 
-| Method   | Path           | Status | Notes                                                          |
-| -------- | -------------- | ------ | -------------------------------------------------------------- |
-| `GET`    | `/`            | 200    | Paginated list — all fields including admin-only data          |
-| `POST`   | `/`            | 201    | Create master venue                                            |
-| `GET`    | `/{id}`        | 200    | Full admin view including confidence scores, source audit      |
-| `PUT`    | `/{id}`        | 200    | Full replace — can override metadata and confidence scores     |
-| `PATCH`  | `/{id}`        | 200    | Partial update — any subset of fields                          |
-| `DELETE` | `/{id}`        | 204    | Permanent deletion — removes venue, aliases, external records  |
-| `POST`   | `/{id}/merge`  | 200    | Force merge with target venue, bypassing similarity thresholds |
-| `POST`   | `/bulk-import` | 202    | Async bulk import — returns job tracking response              |
-| `POST`   | `/dedup-check` | 200    | Check for duplicates without saving                            |
+Base: `/api/v1/catalog/admin/master-venues` — full CRUD over the platform-owned `public.master_venue*` tables.
 
-### Aliases
+| Method   | Path               | Status | Notes                                                                               |
+| -------- | ------------------ | ------ | ----------------------------------------------------------------------------------- |
+| `GET`    | `/`                | 200    | Keyword search + exact-city filter + pagination, full record incl. curation.        |
+| `GET`    | `/search/semantic` | 200    | AI planner + cosine ranking. Params: `q` (required), `city`, `limit` (max 100).     |
+| `GET`    | `/{id}`            | 200    | Full record incl. `confidence`, `source` and raw `metadata`.                        |
+| `GET`    | `/{id}/assets`     | 200    | Assets incl. ingestion provenance (`sourceUrl`, `provider`).                        |
+| `GET`    | `/{id}/photos`     | 200    | The `PHOTO` subset of `/{id}/assets`.                                               |
+| `POST`   | `/`                | 201    | Omitted `metadata` falls back to the canonical empty document; `confidence` to 1.0. |
+| `PUT`    | `/{id}`            | 200    | Full replace.                                                                       |
+| `PATCH`  | `/{id}`            | 200    | Partial update. `null` means "leave unchanged".                                     |
+| `DELETE` | `/{id}`            | 204    | Permanent delete.                                                                   |
+| `DELETE` | `/`                | 204    | Bulk delete from an id list (max 100). Idempotent.                                  |
 
-Base: `/api/v1/venues/admin/master-venues/{id}/aliases`
-
-| Method   | Path         | Status | Notes        |
-| -------- | ------------ | ------ | ------------ |
-| `GET`    | `/`          | 200    | All aliases  |
-| `POST`   | `/`          | 201    | Add alias    |
-| `PUT`    | `/{aliasId}` | 200    | Update alias |
-| `DELETE` | `/{aliasId}` | 204    | Remove alias |
-
-### Admin DTOs
+Admin master venue DTOs:
 
 ```java
+MasterVenueWriteRequest          // POST / and PUT /{id}
+  name (required), address, city, locationLat, locationLng,
+  metadata, confidence, source (required)
+
+MasterVenuePatchRequest
+  name, address, city, locationLat, locationLng, metadata, confidence, source
+
 MasterVenueResponse
-  id, name, aliases[], address, city, country_code, location,
-  metadata (full), confidence, source,
-  admin_notes, quality_score, last_verified_at,
-  created_at, updated_at
+  id, name, address, city, locationLat, locationLng,
+  metadata, confidence, source, primaryPhotoUrl, createdAt, updatedAt
 
-CreateMasterVenueRequest
-  name (required), address, city, country_code, location, metadata,
-  confidence (optional, default: 1.0), source, admin_notes
+AdminMasterVenueListResponse
+  items: List<MasterVenueResponse>, totalElements: long
 
-ForceMergeRequest
-  target_venue_id (required),
-  merge_strategy: KEEP_TARGET | KEEP_SOURCE | MERGE_METADATA
+AdminMasterVenueAssetView
+  id, assetType, photoCategory, displayOrder, label, fileName,
+  contentType, sizeBytes, s3Key, sourceUrl, provider, createdAt, updatedAt
 
-BulkImportRequest
-  import_source: CSV | JSONL
-  s3_key (required)
-  force_mode (boolean, default: false) — bypasses dedup checks
+AdminMasterVenueAssetListResponse
+  items: List<AdminMasterVenueAssetView>, totalElements: long
 
-DeduplicationCheckRequest
-  name (required), address, location
+MasterVenueBulkDeleteRequest
+  ids: List<UUID>  // 1..100
 
-DeduplicationCheckResponse
-  candidates (list<MasterVenueSummary with similarity_score>),
-  action_recommendation: INSERT | MERGE | REVIEW
+SemanticSearchResult
+  id, name, address, city, locationLat, locationLng, metadata,
+  confidence, source, primaryPhotoUrl, createdAt, updatedAt, similarity
+
+SemanticSearchFilters
+  city, venueTypes[], minCapacity, maxCapacity, cateringPolicy, amenities[], accessible
+
+SemanticSearchResponse
+  items: List<SemanticSearchResult>, totalElements: long, appliedFilters: SemanticSearchFilters
 ```
+
+### Tenant-scoped admin surfaces
+
+Base: `/api/v1/catalog/admin/{tenantKey}/...` — cross-tenant oversight of one tenant's data, scoped from the `{tenantKey}` path variable.
+
+| Base path                     | Mirrors                                                                          |
+| ----------------------------- | -------------------------------------------------------------------------------- |
+| `.../venues`                  | The tenant venue surface, plus `/search/semantic`, `/{id}/metadata`, bulk delete |
+| `.../venues/{venueId}/assets` | The tenant venue-asset surface                                                   |
+| `.../venue-assets`            | The venue-less asset import surface                                              |
+| `.../venue-text-contents`     | The venue text-content surface                                                   |
+| `.../venue-smart-notes`       | The venue smart-note surface                                                     |
 
 ---
 
 ## Error responses
 
-All errors use Spring's `ProblemDetail` (RFC 7807). `type = about:blank`. Every response includes `correlationId` and `requestId` extension properties.
+All errors use Spring's `ProblemDetail` (RFC 7807). `type = about:blank`; every response carries `instance`, `correlationId` and `requestId`.
 
-| Scenario                       | Status | Title                   |
-| ------------------------------ | ------ | ----------------------- |
-| Venue not found                | 404    | `Not Found`             |
-| Asset not found                | 404    | `Not Found`             |
-| Proposal not found             | 404    | `Not Found`             |
-| Share token invalid or expired | 404    | `Not Found`             |
-| Venue quota reached            | 402    | `Plan upgrade required` |
-| Asset quota reached            | 402    | `Plan upgrade required` |
-| Proposal quota reached         | 402    | `Plan upgrade required` |
-| Feature not on plan            | 403    | `Plan upgrade required` |
-| Validation failure             | 400    | `Validation Failed`     |
-| Tenant context missing         | 400    | `Bad Request`           |
-| Access denied                  | 403    | `Forbidden`             |
-| Token revoked / expired        | 401    | `Unauthorized`          |
+| Scenario                          | Status | Title                    |
+| --------------------------------- | ------ | ------------------------ |
+| Request body validation failed    | 400    | `Validation Failed`      |
+| Constraint violation              | 400    | `Constraint Violation`   |
+| Missing/invalid parameter or body | 400    | `Bad Request`            |
+| Tenant context could not resolve  | 400    | `Bad Request`            |
+| Missing or invalid JWT            | 401    | `Unauthorized`           |
+| Access denied                     | 403    | `Forbidden`              |
+| Feature not on plan               | 403    | `Plan upgrade required`  |
+| Resource not found                | 404    | `Not Found`              |
+| Method not allowed                | 405    | `Method Not Allowed`     |
+| Not acceptable                    | 406    | `Not Acceptable`         |
+| Unsupported media type            | 415    | `Unsupported Media Type` |
+| Unhandled error                   | 500    | `Internal Server Error`  |
+| Upstream service error            | 502    | `Upstream Service Error` |
 
-Plan-gated features (`PlanFeatureNotAvailableException`): status `403` + `featureCode` extension property (e.g. `cad_support`, `video_support`, `max_proposals`).
-Quota limits: status `402`.
+The `Plan upgrade required` (403) response adds a `featureCode` extension property, and the `Upstream Service Error` (502) response adds `upstreamService` and `upstreamStatus`. Both handlers exist in `GlobalExceptionHandler`; no endpoint in this service currently throws either, and there is no `402 Payment Required` handler. See [roadmap-decisions.md](roadmap-decisions.md).
 
 ---
 
-**Docs:** [Architecture Index](README.md) · [Search](search.md) · [Events](events.md) · [Services](services.md)
+## Not implemented — designed surfaces
+
+These surfaces are described in other Shortlisty design docs but do not exist in `docintelligence-catalog-service`. They are listed here so the gap is explicit, not to be treated as implemented API.
+
+- **Annotations** (`POST/PATCH/DELETE /venues/{id}/annotations`) — personal notes, tags, ratings and bookmarks. No annotation table, mapper or resource exists. The `venue_smart_notes` surface is a different, implemented feature.
+- **Proposals and the client board** (`/venues/proposals/**`, public `/venues/share/{token}`) — the Deal Workspace shortlist, share token, approval snapshot and client-only view. No proposal tables, resources or public board exist. See [ui-deal-workspace.md](ui-deal-workspace.md).
+- **Metadata field history** (`GET /venues/{id}/metadata/{field}/history`) — there is no metadata event table and no per-field provenance history. `metadata` is a single JSONB document replaced whole.
+- **Extraction jobs** (`GET /venues/{id}/extractions`) — jobs are not persisted as queryable records; the processing worker emits status onto the asset row instead.
+- **Explicit promote from master venue** (`POST /venues/from-master-venue/{id}`) — a tenant links a venue to a master entry only by passing `masterVenueId` at create time.
+- **Plan gating and quotas** — the exception handler supports a `403` + `featureCode` shape, but no endpoint enforces a venue, asset or proposal quota, and no `402` handler exists.
+
+---
+
+**Docs:** [Architecture Index](README.md) · [Search](search.md) · [Master Venue](master-venue.md) · [Events](events.md) · [Services](services.md)

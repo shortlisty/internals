@@ -1,45 +1,53 @@
 # Shortlisty — Master Venue Catalog
 
-> **Audience:** Engineers, product.
-> **Purpose:** Master Venue Catalog design — what it is, how it is seeded, how duplicate detection works, and how tenant extraction merges master venue fields via MC_INHERIT provenance.
+> **Audience:** Engineers, architects.
+> **Purpose:** Master Venue Catalog design — what it is, how it is populated today, and the (not yet built) duplicate-detection and MC_INHERIT merge designs.
 
 ---
 
 ## Related documents
 
 - [data-model.md](data-model.md) — `master_venue`, `master_venue_alias`, `master_venue_external`, `master_venue_asset` table definitions
-- [services.md](services.md) — `docintelligence-mc-ingest-tagvenue-scraper`, `docintelligence-master-venue-worker` services; S3 master-venue import paths
-- [etl-pipeline.md](etl-pipeline.md) — Stage 3 where `MasterVenueMatcher` runs after extraction
-- [aggregation.md](aggregation.md) — MC_INHERIT priority 7 in conflict resolution
-- [search.md](search.md) — cross-source search, `scope` parameter, branch B master venue queries
-- [events.md](events.md) — `admin.master-venue.import.*` RabbitMQ events
+- [services.md](services.md) — `docintelligence-mc-ingest-tagvenue-scraper`, `docintelligence-master-venue-worker` services; master catalog S3 paths
+- [etl-pipeline.md](etl-pipeline.md) — the extraction pipeline, including the implemented `MasterVenueMatchService` link-and-gap-fill step
+- [aggregation.md](aggregation.md) — `MC_INHERIT` priority 7 in the conflict-resolution design
+- [search.md](search.md) — the master venue search surface, and the (design-only) cross-source merge
+- [events.md](events.md) — the (design-only) `admin.master-venue.import.*` events
 
 ---
 
 ## What is the master venue?
 
-The master venue catalog (`public.master_venue`) is a **platform-level service component** — a reference dataset that operates behind the scenes to improve tenant experiences without direct tenant interaction. It is **not a tenant-facing feature**; it is **platform infrastructure** that provides autocomplete suggestions, prevents duplicates, and enriches metadata transparently.
+`public.master_venue` is platform-owned reference data, **not** tenant-scoped. It is not a tenant-facing feature; it is platform infrastructure that backs the master venue search surface and, by design, enriches tenant metadata transparently.
 
-Master Catalog functions as a background service via MC_INHERIT provenance (priority 7 — above `SCRAPE_PROVIDER` priority 4, below all AI tiers and manual/verified). When a tenant's venue creation or extraction process matches a master venue entry, null/empty canonical fields are automatically back-filled from the catalog. The tenant sees improved data quality but never directly interacts with the master venue itself. After the copy, the tenant record is fully independent — there is no live link or ongoing dependency.
+Implemented today:
 
----
+- `docintelligence-catalog-service` serves a tenant read surface (`GET /api/v1/catalog/master-venues`, `MEMBER`) and a full platform-admin CRUD surface (`/api/v1/catalog/admin/master-venues`, `PLATFORM_ADMIN`). See [api.md](api.md).
+- `docintelligence-master-venue-worker` is the sole writer: it loads scraped records and generates their embeddings (see [services.md](services.md)).
+- `docintelligence-catalog-processing-worker` runs a simplified automatic gap-fill after extraction: `MasterVenueMatchService` links a derived tenant venue to a matching master row and copies its blank scalar fields (see below).
 
-## Cold-start population strategy (MVP)
-
-Three **platform admin channels** seed `public.master_venue`. **No tenant interaction** — all management happens at the platform level by platform administrators. Tenants benefit from the improved suggestions and data quality without seeing or managing the underlying reference data.
-
-| Channel                                   | Mechanism                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | `source` value  | Tenant Visibility                                                            |
-| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- | ---------------------------------------------------------------------------- |
-| **1. Pre-provisioned seed migrations**    | Hardcoded rows in Liquibase XML changesets under `docintelligence-catalog-service/src/main/resources/db/changelog/system/`. Curated shortlist of 50–200 high-signal venues (top convention centres, major hotel chains in target launch cities). Runs on first startup against `public` schema via `TenantLiquibaseRunner`. Zero code, zero S3, zero admin interaction.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | `platform_seed` | **Hidden** — provides autocomplete suggestions                               |
-| **2. Platform admin manual entry**        | Master Catalog Admin API (Phase 2, pulled forward for MVP as **complete CRUD interface**): `POST/GET/PUT/PATCH/DELETE /api/v1/venues/admin/master-venues`, `POST/PUT/DELETE /api/v1/venues/admin/master-venues/{id}/aliases`. `PLATFORM_ADMIN` authority only. **Full unrestricted access** — admins can create, modify, or delete any master venue record without validation constraints. Pre-write dedup check via `POST /api/v1/venues/admin/master-venues/dedup-check` returns candidate list; admin has final authority to confirm Insert, Merge, or **force any operation**. Any possible change accepted.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | `admin_import`  | **Hidden** — used for background deduplication                               |
-| **3. Standalone scrapers + human review** | Standalone Node.js scrapers (`docintelligence-mc-ingest-tagvenue-scraper`, etc.) produce one folder per venue — `mc-ingest/<source>-<providerVenueId>/venue.json` plus an `assets/` subfolder holding the downloaded photo and attachment bytes — and upload the batch to S3 `docintelligence/master-venue/imports/{importId}/`. `MasterCatalogImportOrchestrator` in `docintelligence-master-venue-worker` (Spring Boot) runs on admin RabbitMQ event `admin.master-venue.import.dry-run` → produces a CSV audit report. Admin reviews the report (each row: action `INSERT` / `MERGE #id` / `SKIP` with name_sim + geo_distance + duplicate candidates list), edits the Action column, re-uploads reviewed CSV, fires `admin.master-venue.import.apply` → importer applies reviewed actions exactly. No autonomous decisions on the worker's side. Each downloaded asset is uploaded to `docintelligence/master-venue/venues/{venueId}/assets/{assetId}/{fileName}` and recorded in `public.master_venue_asset` (one row per photo or attachment; `UNIQUE (master_venue_id, file_name)` keeps re-ingest idempotent). | `web_scrape`    | **Hidden** — enriches tenant metadata transparently                          |
-| **Tenant-signal enrichment**              | After `extraction.completed`, if tenant data has high-confidence fields not in master venue → candidate event (Phase 3, no reverse flow in MVP)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | — (not in MVP)  | **One-way** — tenant data can inform platform, but tenants don't see process |
+Designed but not implemented: the full `MC_INHERIT` merge with per-field provenance, and the duplicate-detection / import-review pipeline. The `MC_INHERIT` priority (7) described in [aggregation.md](aggregation.md) belongs to that design. The tenant also sees master records through explicit reads and through the `masterVenueId` link it can set when creating a venue.
 
 ---
 
-## Alias normalisation
+## Cold-start population strategy
 
-Before any name comparison (INSERT-time dedup check, scraper dry-run report, extraction-time gap-fill), both sides pass through the same normalisation function so that trivial differences do not break the match:
+Only two of the four channels below exist in code.
+
+| Channel                                         | Mechanism                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | `source` value  | Status                |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------- | --------------------- |
+| **1. Pre-provisioned seed migrations**          | _Design:_ hardcoded rows in Liquibase XML changesets under `db/changelog/system/`. No seed rows exist; the changelogs only create the tables, and a `source` column comment lists the allowed vocabulary.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | `platform_seed` | Not implemented       |
+| **2. Platform admin manual entry**              | Implemented: full CRUD over `/api/v1/catalog/admin/master-venues` — `GET` (search, full record), `GET /{id}`, `POST`, `PUT /{id}`, `PATCH /{id}`, `DELETE /{id}`, bulk `DELETE`, and `GET /search/semantic`. `PLATFORM_ADMIN` authority only. Metadata defaults to the canonical empty document and confidence to `1.0` on create. There are no `/{id}/aliases` endpoints and no `dedup-check` endpoint.                                                                                                                                                                                                                                                                                                                                                           | `admin_import`  | Partially implemented |
+| **3. Standalone scraper + master venue worker** | Implemented end-to-end without review: `docintelligence-mc-ingest-tagvenue-scraper` writes one folder per venue (`venue.json` plus an `assets/` folder) into a directory shared with `docintelligence-master-venue-worker`. The worker polls that directory on a fixed delay, upserts `public.master_venue` + `master_venue_external` in one statement keyed on the external identity (`provider`, `provider_external_id`), uploads assets to MinIO and records them in `public.master_venue_asset` (assets stored under `docintelligence/master-catalog/venues/{venueId}/assets/{assetId}/{fileName}`), then deletes the scraped folder. There is no S3 `imports/` batch, no dry-run CSV report, no reviewed-CSV apply, and no `MasterCatalogImportOrchestrator`. | `web_scrape`    | Partially implemented |
+| **Tenant-signal enrichment**                    | _Design:_ after extraction, high-confidence tenant fields absent from the master catalog become a candidate event. No reverse flow exists.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | —               | Not implemented       |
+
+---
+
+## Alias normalisation — not implemented
+
+> **Implementation status:** the `master_venue_alias` table exists (it holds an alias string per master venue), but no mapper reads it and no normalisation function ships. The algorithm below is a design target.
+
+Before any name comparison (INSERT-time dedup check, scraper dry-run report, extraction-time gap-fill), both sides were to pass through the same normalisation function so that trivial differences do not break the match:
 
 ```
 normalize(name):
@@ -53,13 +61,13 @@ normalize(name):
 
 Example: `"The  Bowery-Hotel, NYC!"` → `"bowery hotel nyc"`.
 
-Both the original name and the normalised form are stored. `master_venue_alias` holds the original-name alias, and the normalised form is computed on-the-fly during comparison (or stored redundantly for index-friendliness).
-
 ---
 
-## Scraper import — dry-run dedup check
+## Scraper import — dry-run dedup check — not implemented
 
-Channel 3 scraper dry-run and channel 2 admin INSERT pre-write validation share one deduplication rule set. **Never auto-apply.**
+> **Implementation status:** no deduplication runs at ingest. The worker upserts on the external identity `(provider, provider_external_id)`, so a re-delivered scrape for a known venue updates the same row, but a venue seen for the first time under a new provider identity creates a new row with no similarity check. `pg_trgm` is not installed.
+
+The design proposed one shared rule set (fuzzy name similarity via `pg_trgm` plus geo distance via PostGIS) for both the scraper dry-run and the admin INSERT pre-write validation, never auto-applied:
 
 ```sql
 -- For a candidate import row (name_raw, address_raw, country_code, location_raw):
@@ -69,75 +77,64 @@ candidates = SELECT r.id, r.name, r.location
              WHERE normalize(name_raw) % normalize(COALESCE(a.alias, r.name))
              ORDER BY similarity DESC
              LIMIT 5
-
--- For each candidate:
-name_sim = similarity( normalize(name_raw), normalize(COALESCE(a.alias, r.name)) )
-if both locations available:
-    geo_distance_m = ST_Distance( location_raw, r.location )::int
-    geo_ok         = geo_distance_m <= 150
-else:
-    geo_distance_m = null
-    geo_ok         = null
-
--- Action recommendation (for human review, non-binding):
-if (name_sim >= 0.90 AND geo_ok = true)
-   OR (geo_distance_m is null AND name_sim >= 0.95):
-    -> MERGE candidate #id (show confidence)
-else if name_sim >= 0.75 OR geo_distance_m <= 300:
-    -> REVIEW CANDIDATE #id (list top 3, show sim + dist table)
-else:
-    -> INSERT (new)
 ```
 
-Admin always has the final say via the reviewed CSV action column or the confirm-insert API call.
+The admin was to keep the final say via a reviewed CSV action column or a confirm-insert call.
 
 ---
 
-## Platform admin full control
+## Platform admin surface
 
-Platform administrators (`PLATFORM_ADMIN` authority) have **complete unrestricted access** to the master venue catalog:
+Platform administrators (`PLATFORM_ADMIN` authority) own the master venue catalog. What exists:
 
 ### Full CRUD operations
 
-- **CREATE**: Add new master venues without any validation constraints
-- **READ**: Access all master venue data, metadata, aliases, and external provider records
-- **UPDATE**: Modify any field in any master venue record, including metadata, confidence scores, and provenance
-- **DELETE**: Remove master venues, aliases, or external provider records
+- **CREATE** — `POST /api/v1/catalog/admin/master-venues`
+- **READ** — `GET` (search), `GET /{id}`, `GET /{id}/assets`, `GET /{id}/photos`; the admin surface returns the full record including `confidence`, `source` and raw `metadata`
+- **UPDATE** — `PUT /{id}` (full replace) and `PATCH /{id}` (partial)
+- **DELETE** — `DELETE /{id}` and bulk `DELETE` (up to 100 ids); aliases and external provider records cascade
 
-### Override capabilities
+### Semantic search
 
-- **Force operations** that bypass deduplication warnings
-- **Manual merge** decisions overriding similarity thresholds
-- **Confidence score adjustments** for any venue record
-- **Metadata schema version** management and force-migration
-- **Bulk operations** for data cleanup and management
+`GET /api/v1/catalog/admin/master-venues/search/semantic` runs the same AI query planner as the tenant venue search, over the `public.master_venue` HNSW index.
 
-### No restrictions
+### Not implemented
 
-- **Any possible change is accepted** — no business logic constraints on admin operations
-- **Bypass all validation** — admins can create venues that fail normal validation rules
-- **Override system suggestions** — final authority on all master venue decisions
-- **Emergency data fixes** — complete access for operational issues
+- Alias endpoints (`POST/PUT/DELETE /{id}/aliases`) — no alias API exists
+- Pre-write `dedup-check` endpoint — no similarity check is offered
+- Force-migration of metadata schema versions — no such surface exists
+- Explicit merge of two master venues
 
-Platform admins are trusted with full control because master venue data quality directly impacts all tenant experiences through autocomplete, deduplication, and metadata enrichment services.
+Platform admins are trusted with full control because master venue data quality directly impacts every tenant experience through search.
 
 ---
 
-## Extraction-time MC_INHERIT merge — `MasterVenueMatcher`
+## Extraction-time master venue merge — partially implemented
 
-After a tenant document finishes extraction, `MasterVenueMatcher` runs as Step 3 in [etl-pipeline.md § Stage 3](etl-pipeline.md). It compares the tenant's `Venue` record against `public.master_venue`. **No LLM calls. No embedding similarity. Pure PostgreSQL `pg_trgm` + PostGIS, zero external cost.**
+> **Implementation status:** partially implemented. `MasterVenueMatchService` runs as the `MasterVenueMatchFilter` (order 10) in the worker's post-extraction chain: it matches the derived venue's name against `public.master_venue` and back-fills blank scalar fields. The designed `MasterVenueMatcher` — trigram name similarity, PostGIS geo distance, and `metadata_sources` / `metadata_aggregated_at` provenance — does not exist, and those columns are not part of the `venues` schema (see [data-model.md](data-model.md) §10).
 
-### Algorithm
+### What is implemented
+
+`MasterVenueMatchService` reads `public.master_venue` read-only through the shared `MasterVenueMapper` and mutates the derived venue in place. No LLM call, no embedding similarity. Resolution is two-stage:
+
+1. **Exact name** — `findByNameIgnoreCase(name)`; the first row wins.
+2. **Heuristic fallback** — candidates are fetched by the full name, then by its longest token (`search(keyword, …, CANDIDATE_LIMIT 20, 0)`), and scored by the Dice coefficient over normalised name tokens (stopwords `the, of, and, a, an, at, in` dropped), plus a `CITY_BONUS` of `0.1` when the cities agree. The best candidate is accepted only when it clears `MIN_SCORE 0.6` and beats the runner-up by `AMBIGUITY_MARGIN 0.1`.
+
+On a match, `master_venue_id` is set and only blank fields are copied (address, city, `location_lat`, `location_lng`). A weak, ambiguous, or failed lookup leaves the venue unlinked; the master catalog is never written. The class carries a `shortcut` note to upgrade from token matching to trigram or vector matching later.
+
+The design below describes the fuller `MC_INHERIT` merge that has not been built.
+
+The design proposed a `MasterVenueMatcher` step after extraction, using no LLM calls and no embedding similarity — only PostgreSQL name similarity plus geo distance — to back-fill empty tenant fields:
+
+### Algorithm (design)
 
 ```
 Query strategy:
-  1. Fetch top-5 master venue candidates via trigram GIN index on
-     master_venue_alias.alias (normalised match).
+  1. Fetch top-5 master venue candidates by normalized-name similarity.
   2. For each candidate:
-       name_sim = similarity( normalize(venue.name),
-                              normalize(best alias OR master_venue.name) )
+       name_sim = similarity( normalize(venue.name), normalize(best alias OR master_venue.name) )
        if venue.location not null AND candidate.location not null:
-           geo_within_200m = ST_DWithin( venue.location, candidate.location, 200 )
+           geo_within_200m = true/false
            geo_weight = 1.0
        else:
            geo_within_200m = null   // signal unavailable
@@ -150,63 +147,34 @@ Combined confidence:
       combined = 1.00 * name_sim   // name-only threshold is much stricter
 ```
 
-### Outcome and thresholds
+### Outcome and thresholds (design)
 
 ```
-MATCH (MC_INHERIT merge fields):
+MATCH:
     (geo_within_200m is not null AND combined >= 0.75)
     OR
     (geo_within_200m is null     AND combined >= 0.90)
-    AND
-    the top candidate has >= 0.08 confidence gap over the 2nd-place
-    candidate (not ambiguous).
-  →
-    For every canonical metadata field where:
-      (a) tenant venue.metadata.{field} is null/empty AND
-      (b) candidate.metadata.{field} is not null AND
-      (c) the field is a leaf key (not a nested dict merge):
-        copy field value
-        set metadata_sources.{field} = { source: "MC_INHERIT",
-                                          source_id: master_venue.id,
-                                          confidence: combined,
-                                          applied_at: now() }
+    AND the top candidate has >= 0.08 confidence gap over the 2nd-place candidate
+  -> for every canonical metadata field that is empty on the tenant venue and non-empty on
+     the candidate, copy the value and record an MC_INHERIT provenance entry
 
-NO MATCH / AMBIGUOUS (everything else, including < 0.08 delta
-between top-2 candidates above 0.60):
-    → silent no-op. No venue_metadata_events row written.
-      Master catalog is secondary; candidates are not surfaced to UI in MVP.
+NO MATCH / AMBIGUOUS:
+  -> silent no-op
 ```
 
-After a successful copy, `venues.metadata_aggregated_at` is set to `NOW()` so the subsequent aggregation step (see [aggregation.md](aggregation.md)) sees the MC_INHERIT source and applies conflict-resolution priority correctly.
-
-Also populates `venues.master_venue_id` on unambiguous MATCH — used by cross-source search dedup in [search.md](search.md).
-
-`social.google_place_id` is a priority MC_INHERIT field. When the master venue record carries a `google_place_id`, it is copied on MATCH even if the tenant venue already has other `social` sub-fields set — because it unlocks cheap downstream enrichment (Google Places API: address, photos, rating, hours) at `SCRAPE_PROVIDER` priority 4, without any AI cost.
+The design also proposed populating `venues.master_venue_id` on an unambiguous MATCH for cross-source dedup (see [search.md](search.md)). Today `master_venue_id` is set from the create/update request body and by the implemented `MasterVenueMatchService` match step.
 
 ---
 
-## Before sprint 1 — threshold calibration dry-run
+## Before sprint 1 — threshold calibration dry-run — not implemented
 
-Before any production tenant has access, run a mandatory calibration pass:
-
-1. Assemble a fixture set of **50 real-world venue PDFs** from target launch cities. Manually attach the "correct" `master_venue.id` ground truth to each row (or "no master venue match" if none applies).
-2. Run `MasterVenueMatcher` in **dry-run mode**: no writes to tenant schema. Log: top-5 candidates with individual `name_sim`, `geo_within_200m`, `combined`, final outcome `matched|ambiguous|no_match`.
-3. Build confusion matrix against ground truth: TP, FP, FN counts.
-4. **Acceptance criterion: FP rate ≤ 1 %.** A wrong copy poisons tenant data; an FN is just a missed gap-fill that the user fills manually. If FP > 1 %, raise thresholds incrementally (e.g. 0.75 → 0.78 → 0.80) until criterion passes. Document final calibrated thresholds in CHANGELOG.md.
-5. Delete the calibration run log from any environment that stores real tenant PII.
+The design required a calibration pass before production: a fixture set of 50 real venue PDFs with ground-truth master venue ids, a dry-run of the matcher logging candidates and outcomes, a confusion matrix, and an FP-rate acceptance criterion of ≤ 1 %. None of this exists. The implemented `MasterVenueMatchService` heuristic has never been calibrated against a fixture set; its `MIN_SCORE 0.6` and `AMBIGUITY_MARGIN 0.1` thresholds are defaults set in code, not measured.
 
 ---
 
-## Observability for match quality
+## Observability for match quality — not implemented
 
-`MasterVenueMatcher` records Micrometer metrics on every extraction run (see [observability.md](observability.md)):
-
-| Metric                                               | Tags                            | Purpose                                                                                 |
-| ---------------------------------------------------- | ------------------------------- | --------------------------------------------------------------------------------------- |
-| `docintelligence_mc_match_total`                     | `stage="extraction"`, `outcome` | `matched` vs `no_match` vs `ambiguous` counts. Tracks how often master venue is useful. |
-| `docintelligence_mc_match_confidence_seconds` (hist) | `stage="extraction"`            | Distribution of `combined` score across all runs. Calibrate thresholds from this.       |
-
-The scraper dry-run report CSV is retained in S3 for 90 days as an audit trail of every master venue population decision.
+The design proposed `docintelligence_mc_match_total` and a confidence histogram, recorded on every extraction run. `MasterVenueMatchService` logs match outcomes at INFO/WARN but emits no metrics, so no such series exist. The scraper's dry-run report CSV was to be retained in S3 for 90 days as an audit trail; no dry-run report is produced.
 
 ---
 

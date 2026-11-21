@@ -1,9 +1,11 @@
 # Shortlisty — UI: Venue Management
 
-> **Audience:** Frontend engineers, designers.
+> **Audience:** Engineers, architects.
 > **Purpose:** Component structure, form spec pattern, shared entity abstraction, form layout
 > contract, and file placement for venue CRUD in `foundation-ui-app` (tenant) and
 > `foundation-ui-platform-admin` (admin).
+
+> **Implementation status:** Not implemented. This document specifies a UI layer that does not exist yet. There is no `foundation-ui-blank` app, no `@shortlisty/ui-types` workspace package, and no `venue-management` addon in `foundation-ui-app` or `foundation-ui-platform-admin` (the only addons there are `platform-ai-chat` and the platform-admin addons). None of the routes, components or form-spec files below exist, and no venue list or profile screen ships. The REST paths below are shown against the implemented service base path `/api/v1/catalog`; the annotations endpoints are design-only (see [api.md](api.md)).
 
 ---
 
@@ -1083,38 +1085,38 @@ The `data-skin` attribute is set by the parent layout (Sales Room, admin app, te
 // src/shared/api/venue.ts  (tenant app)
 
 // List — flat summary, no client JSONB
-GET  /api/v1/venues?city=&status=&profileStage=&page=&size=
+GET  /api/v1/catalog/venues?city=&status=&profileStage=&page=&size=
 // Full detail
-GET  /api/v1/venues/{id}
+GET  /api/v1/catalog/venues/{id}
 // Create
-POST /api/v1/venues
+POST /api/v1/catalog/venues
 // Patch one metadata field → triggers aggregation + stage recalc
-PATCH /api/v1/venues/{id}/metadata   { fieldKey: string; value: unknown }
-// Annotations
-GET|POST        /api/v1/venues/{id}/annotations
-PATCH|DELETE    /api/v1/venues/{id}/annotations/{annotationId}
+PATCH /api/v1/catalog/venues/{id}/metadata   { fieldKey: string; value: unknown }
+// Annotations (design-only — see api.md)
+GET|POST        /api/v1/catalog/venues/{id}/annotations
+PATCH|DELETE    /api/v1/catalog/venues/{id}/annotations/{annotationId}
 // Assets — summary list (no tableData, fast for gallery render)
-GET    /api/v1/venues/{id}/assets?type=&category=   → VenueAssetSummary[]
+GET    /api/v1/catalog/venues/{id}/assets?type=&category=   → VenueAssetSummary[]
 // Full asset (includes tableData — loaded on demand)
-GET    /api/v1/venues/{id}/assets/{assetId}          → VenueAsset
+GET    /api/v1/catalog/venues/{id}/assets/{assetId}          → VenueAsset
 // Two-phase upload
-POST   /api/v1/venues/{id}/assets/initiate   { assetType, photoCategory?, fileName, contentType, sizeBytes }
+POST   /api/v1/catalog/venues/{id}/assets/initiate   { assetType, photoCategory?, fileName, contentType, sizeBytes }
 PUT    <presignedS3Url>                     direct from browser
-POST   /api/v1/venues/{id}/assets/{assetId}/confirm
+POST   /api/v1/catalog/venues/{id}/assets/{assetId}/confirm
 // Update label, photoCategory, displayOrder
-PATCH  /api/v1/venues/{id}/assets/{assetId}
-DELETE /api/v1/venues/{id}/assets/{assetId}
+PATCH  /api/v1/catalog/venues/{id}/assets/{assetId}
+DELETE /api/v1/catalog/venues/{id}/assets/{assetId}
 
 // src/shared/api/master-venue.ts  (admin app)
 
-GET  /api/v1/venues/admin/master-venues?city=&page=&size=
-GET  /api/v1/venues/admin/master-venues/{id}
-POST /api/v1/venues/admin/master-venues
-PUT  /api/v1/venues/admin/master-venues/{id}
+GET  /api/v1/catalog/admin/master-venues?city=&page=&size=
+GET  /api/v1/catalog/admin/master-venues/{id}
+POST /api/v1/catalog/admin/master-venues
+PUT  /api/v1/catalog/admin/master-venues/{id}
 
 // master-venue MEMBER read (tenant app — search + browse master venue)
-GET  /api/v1/venues/master-venues?search=&city=&country_code=&capacity=&page=&size=
-GET  /api/v1/venues/master-venues/{id}
+GET  /api/v1/catalog/master-venues?search=&city=&country_code=&capacity=&page=&size=
+GET  /api/v1/catalog/master-venues/{id}
 ```
 
 ---
@@ -1151,6 +1153,8 @@ rewrite needed.
 | Aliases                 | ✅ MVP       | Phase 2           |
 | External provider links | ✅ MVP       | —                 |
 | Sales Room export       | —            | Phase 2           |
+
+> **Implementation status:** every row is a design target. No venue-management UI ships in either app today, so no row is implemented.
 
 ---
 

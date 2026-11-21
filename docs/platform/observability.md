@@ -1,74 +1,88 @@
 # Shortlisty — Observability & Security
 
-> **Audience:** Engineers, SREs.
-> **Purpose:** All Prometheus metrics with labels and purpose, Grafana dashboard location, and the security model for tenant data isolation, asset access, and GDPR compliance.
+> **Audience:** Engineering.
+> **Purpose:** What telemetry the platform emits today, which metrics are still design-only, and the security model for tenant data isolation, asset access, and GDPR compliance.
 
 ---
 
 ## Related documents
 
-- [services.md](services.md) — tenant isolation in PostgreSQL and S3; GDPR deletion cascade
-- [data-model.md](data-model.md) — schema versioning metrics; `_schema_version` contract
-- [aggregation.md](aggregation.md) — `docintelligence_metadata_schema_version_seen_total` on every `migrateToCurrent()` call
-- [master-venue.md](master-venue.md) — `docintelligence_mc_match_total` and confidence histogram
-- [search.md](search.md) — `docintelligence_search_requests_total`, branch-level latency, failure isolation
+- [services.md](services.md) — tenant isolation in PostgreSQL and S3; S3 key layout; deletion cascade
+- [data-model.md](data-model.md) — `_schema_version` contract on `venues.metadata`
+- [aggregation.md](aggregation.md) — metadata aggregation, whose metrics are design-only
+- [master-venue.md](master-venue.md) — the implemented `MasterVenueMatchService` and the design-only merge metrics
+- [search.md](search.md) — search surfaces and their design-only metrics
 - [architecture-overview.md](architecture-overview.md) — security config patterns, JWT claims, authority strings
 
 ---
 
 ## 12. Observability
 
-Both Shortlisty services follow foundation patterns exactly.
+> **Implementation status:** no custom metrics. No DocIntelligence service registers an application `Counter`, `Gauge`, `Timer` or `DistributionSummary`. The `docintelligence_*` metric names in the table below are design targets, not emitted signals — see "Designed metrics, not implemented".
 
-### Prometheus metrics
+### What is actually emitted
 
-| Metric                                                 | Labels                                  | Notes                                                                                                                                                                                                                                                                                                     |
-| ------------------------------------------------------ | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `docintelligence_venues_total`                         | `tenant_id`, `status`                   | Venue count by state                                                                                                                                                                                                                                                                                      |
-| `docintelligence_assets_uploaded_total`                | `tenant_id`, `asset_type`               | Upload volume                                                                                                                                                                                                                                                                                             |
-| `docintelligence_extractions_total`                    | `tenant_id`, `extractor_type`, `status` | Success/failure rates                                                                                                                                                                                                                                                                                     |
-| `docintelligence_extraction_duration_seconds`          | `extractor_type`                        | Latency histogram                                                                                                                                                                                                                                                                                         |
-| `docintelligence_ai_cost_usd_total`                    | `tenant_id`, `model`                    | Cost tracking                                                                                                                                                                                                                                                                                             |
-| `docintelligence_search_requests_total`                | `search_mode`, `scope`                  | keyword / semantic / hybrid; `scope=TENANT_ONLY\|MASTER_CATALOG_ONLY\|BOTH`                                                                                                                                                                                                                               |
-| `docintelligence_search_latency_seconds`               | `search_mode`, `branch`                 | Branch-level latency histogram. `branch=tenant` / `master_venue` / `orchestrator_total` — lets us attribute slowdowns to one of the two parallel SQL branches or the app-level merge step.                                                                                                                |
-| `docintelligence_search_failures_total`                | `branch`                                | Counter incremented when a branch query fails. For `branch=master_venue` the orchestrator returns partial tenant results with a `Warning` header. For `branch=tenant` the whole request 5xx.                                                                                                              |
-| `docintelligence_metadata_schema_version_seen_total`   | `tenant_id`, `schema_version`, `op`     | Counter incremented on every `migrateToCurrent()` or `ensureCurrent()` call — labels the schema version the document had _before_ migration. `op` = `read` or `write`. Lets us see how many legacy v0/v1/vN docs are still in the hot paths and when old migration classes are candidates for retirement. |
-| `docintelligence_metadata_migration_duration_seconds`  | `target_version`                        | Latency histogram for the full migration chain. Alerts if a new migration step is unexpectedly slow for large JSONB payloads.                                                                                                                                                                             |
-| `docintelligence_mc_match_total`                       | `stage`, `outcome`                      | `stage` = `"extraction"` (tenant MC_INHERIT merge) or `"import_dedup"` (scraper/admin pre-write). `outcome` = `matched` / `ambiguous` / `no_match`. Tracks how often master venue produces useful hits.                                                                                                   |
-| `docintelligence_mc_match_confidence_seconds`          | `stage`                                 | Histogram of the `combined` confidence score per matcher invocation. Buckets 0.5–0.6, 0.6–0.7, 0.7–0.8, 0.8–0.9, 0.9–1.0. Used during post-launch threshold recalibration.                                                                                                                                |
-| `docintelligence_venue_import_from_master_venue_total` | `tenant_id`, `status`                   | User-initiated explicit promote via `POST /api/v1/venues/from-master-venue/{id}`. `status=created\|duplicate\|error`. Baseline "MC ROI" signal.                                                                                                                                                           |
-| `docintelligence_item_vectors_rows_total`              | `tenant_id`                             | Gauge — per-tenant `item_vectors` row count. Trigger for IVFFlat → HNSW evaluation when > 1 M rows (see [roadmap-decisions.md](roadmap-decisions.md)).                                                                                                                                                    |
-| `docintelligence_master_venue_entry_sweep_total`       | `outcome`                               | Counter incremented when orphan `venues.master_venue_id` values are swept after a master venue entry is deleted. `outcome` = `updated` / `no_match` / `error`. Phase 2 — see [roadmap-decisions.md](roadmap-decisions.md).                                                                                |
+| Signal                  | Where it comes from                                                                                                                                              |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| JVM / process metrics   | Spring Boot Actuator + Micrometer defaults, scraped at `/actuator/prometheus` (`/actuator/**` is `permitAll`)                                                    |
+| HTTP server metrics     | Micrometer's built-in HTTP instrumentation, per service                                                                                                          |
+| Datasource pool metrics | Micrometer `HikariCP` binder on each service that owns a pool                                                                                                    |
+| Application logs        | Logstash JSON encoder — structured logs on stdout, not metrics                                                                                                   |
+| Grafana dashboard       | `docker/grafana/provisioning/dashboards/JVM.json` (JVM/Micrometer dashboard 4701) in `docintelligence-catalog-service` and `docintelligence-master-venue-worker` |
 
-### Grafana dashboard
+Each of the four DocIntelligence services ships its own `docker/` local stack (Postgres, Prometheus, Grafana). The provisioned Grafana dashboards are JVM-only. There is no Shortlisty product dashboard (`VipService.json` or equivalent) and no per-tenant metric.
 
-Added to `docker/grafana/provisioning/dashboards/VipService.json`.
+### Designed metrics, not implemented
+
+These names appear in earlier design drafts. None exist in the source of any service.
+
+| Metric                                                 | Intended labels                         | Intended use                                                                   |
+| ------------------------------------------------------ | --------------------------------------- | ------------------------------------------------------------------------------ |
+| `docintelligence_venues_total`                         | `tenant_id`, `status`                   | Venue count by state                                                           |
+| `docintelligence_assets_uploaded_total`                | `tenant_id`, `asset_type`               | Upload volume                                                                  |
+| `docintelligence_extractions_total`                    | `tenant_id`, `extractor_type`, `status` | Success/failure rates                                                          |
+| `docintelligence_extraction_duration_seconds`          | `extractor_type`                        | Latency histogram                                                              |
+| `docintelligence_ai_cost_usd_total`                    | `tenant_id`, `model`                    | Cost tracking — moot with self-hosted Ollama; there is no per-token billing    |
+| `docintelligence_search_requests_total`                | `search_mode`, `scope`                  | keyword / semantic; scope filter                                               |
+| `docintelligence_search_latency_seconds`               | `search_mode`, `branch`                 | Branch-level latency — no cross-source orchestrator exists to split it         |
+| `docintelligence_search_failures_total`                | `branch`                                | Branch failure counter — no parallel branches to fail                          |
+| `docintelligence_metadata_schema_version_seen_total`   | `tenant_id`, `schema_version`, `op`     | JSONB migration telemetry — no `MetadataMigrator` runs                         |
+| `docintelligence_metadata_migration_duration_seconds`  | `target_version`                        | Migration-chain latency — no migration chain                                   |
+| `docintelligence_mc_match_total`                       | `stage`, `outcome`                      | Master venue match outcomes — `MasterVenueMatchService` logs at INFO/WARN only |
+| `docintelligence_mc_match_confidence_seconds`          | `stage`                                 | Match confidence histogram — not emitted                                       |
+| `docintelligence_venue_import_from_master_venue_total` | `tenant_id`, `status`                   | Explicit promote endpoint — that endpoint does not exist                       |
+| `docintelligence_item_vectors_rows_total`              | `tenant_id`                             | `item_vectors` row gauge — no such table exists                                |
+| `docintelligence_master_venue_entry_sweep_total`       | `outcome`                               | Orphan-`master_venue_id` sweep — the sweep job does not exist                  |
+
+Where the platform needs visibility today it relies on structured JSON logs. The `MasterVenueMatchService` and both embedding backfills log at INFO/WARN; nothing aggregates those logs into metrics.
 
 ---
 
 ## 13. Security
 
-| Concern                 | Approach                                                                                                                                                                      |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Tenant data isolation   | Schema-per-tenant (PostgreSQL + pgvector); S3 key prefix `docintelligence/tenants/{tenantKey}/` per tenant — see [services.md § 4a](services.md) for full key layout          |
-| Asset access            | Presigned S3 URLs only (15 min upload, 1h download). No public bucket. Master catalog paths (`docintelligence/master-venue/*`) inaccessible via tenant-issued presigned URLs. |
-| AI data handling        | Documents sent to OpenAI API per their data processing terms. Enterprise option: Azure OpenAI (data stays in tenant's region).                                                |
-| GDPR / right to erasure | `DELETE tenant` cascades to venues → assets → S3 objects → vector embeddings. Full cascade detail in [services.md § Deletion Cascade](services.md).                           |
-| Audit trail             | All `venue.*`, `asset.*`, `extraction.*` events passively consumed by `foundation-audit-service` (see [events.md](events.md)).                                                |
-| PII in documents        | Warn on upload. Do not log extracted text.                                                                                                                                    |
+| Concern                 | Approach                                                                                                                                                                                                                                                                                    |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tenant data isolation   | Schema-per-tenant (PostgreSQL + pgvector); S3 key prefix `docintelligence/tenant/{tenantKey}/` per tenant — see [services.md § 4a](services.md) for the key layout                                                                                                                          |
+| Asset access            | Presigned S3 URLs only. No public bucket. Upload and download URLs share `iqkv.objectstorage.upload.presigned-url-expiration-minutes` (default 60). Master catalog paths (`docintelligence/master-catalog/*`) are inaccessible via tenant-issued presigned URLs.                            |
+| AI data handling        | Inference is self-hosted (Ollama `llama3.2`, `nomic-embed-text`). Document text never leaves the platform's own infrastructure — there is no OpenAI call.                                                                                                                                   |
+| GDPR / right to erasure | Tenant isolation is schema-level, so erasure is dropping `t_{tenantKey}`. No `DELETE tenant` endpoint exists, and the S3 sweep for `docintelligence/tenant/{tenantKey}/*` is not built — deletion is an operational, not an API, action today.                                              |
+| Audit trail             | No `asset.*` or `extraction.*` events exist. Real keys are `tenant.created`, `tenant.updated`, `venue.asset.uploaded` and `notification.iam.push`. Passive capture by `foundation-audit-service` via wildcard bindings is a designed surface, not implemented (see [events.md](events.md)). |
+| PII in documents        | Nothing scans document contents for PII. The pipeline extracts text for classification and embeddings; there is no PII detection or redaction step.                                                                                                                                         |
 
 ### Security config
 
 Full `SecurityConfig` pattern, JWT claim names, and authority strings are in [architecture-overview.md § Security](architecture-overview.md).
 
-Summary of authority strings for Shortlisty endpoints:
+Summary of the authority strings enforced on catalog endpoints:
 
-| Endpoint scope                                 | Required authority        |
-| ---------------------------------------------- | ------------------------- |
-| Regular venue/asset/metadata/search operations | `MEMBER`                  |
-| Venue delete, asset delete                     | `ADMIN` or `TENANT_OWNER` |
-| Admin cross-tenant read                        | `PLATFORM_ADMIN`          |
-| Master Catalog admin write                     | `PLATFORM_ADMIN`          |
+| Endpoint scope                                    | Required authority                                          |
+| ------------------------------------------------- | ----------------------------------------------------------- |
+| Regular venue / asset / text-content operations   | `MEMBER`, or `TENANT_OWNER` / `ADMIN` for owner-only writes |
+| Venue delete, asset delete                        | `TENANT_OWNER` or `ADMIN`                                   |
+| Master venue tenant read (`/master-venues`)       | `MEMBER`                                                    |
+| Admin cross-tenant surfaces (`/catalog/admin/**`) | `PLATFORM_ADMIN`                                            |
+| Master catalog admin write                        | `PLATFORM_ADMIN`                                            |
+| Public ping (`GET /catalog/ping`)                 | none                                                        |
 
 ---
 

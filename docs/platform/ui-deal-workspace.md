@@ -1,9 +1,11 @@
 # Shortlisty — UI: Deal Workspace
 
-> **Audience:** Frontend engineers, designers.
+> **Audience:** Engineers, architects.
 > **Purpose:** Component structure, data model, interaction patterns, and file placement for the
 > Deal Workspace — the shared planner–client space where a venue proposal is assembled, reviewed,
 > and approved.
+
+> **Implementation status:** Not implemented. This document specifies a UI layer and API surface that do not exist yet. There is no `Proposal` entity, no `proposal*` table, no `/api/v1/catalog/venues/proposals/**` endpoints, no public share-token board and no `@shortlisty/ui-types` package or `deal-workspace` addon in `foundation-ui-app`. See [api.md § Not implemented](api.md) and [events.md § Plan entitlement mapping](events.md).
 
 ---
 
@@ -475,41 +477,41 @@ Logo and custom domain replace Shortlisty defaults. `"Powered by Shortlisty"` fo
 // src/shared/api/proposal.ts  (tenant app — planner side)
 
 // Proposals
-GET    /api/v1/venues/proposals                      → ProposalListResponse
-POST   /api/v1/venues/proposals                      → Proposal
-GET    /api/v1/venues/proposals/{id}                 → Proposal + ProposalVenue[]
-PATCH  /api/v1/venues/proposals/{id}                 → update title/clientName/eventDate
-POST   /api/v1/venues/proposals/{id}/share           → generate/refresh shareToken → shareUrl
-POST   /api/v1/venues/proposals/{id}/archive
+GET    /api/v1/catalog/venues/proposals                      → ProposalListResponse
+POST   /api/v1/catalog/venues/proposals                      → Proposal
+GET    /api/v1/catalog/venues/proposals/{id}                 → Proposal + ProposalVenue[]
+PATCH  /api/v1/catalog/venues/proposals/{id}                 → update title/clientName/eventDate
+POST   /api/v1/catalog/venues/proposals/{id}/share           → generate/refresh shareToken → shareUrl
+POST   /api/v1/catalog/venues/proposals/{id}/archive
 
 // Proposal venues
-POST   /api/v1/venues/proposals/{id}/venues          → add venue (venueId, order)
-DELETE /api/v1/venues/proposals/{id}/venues/{pvId}
-PATCH  /api/v1/venues/proposals/{id}/venues/{pvId}   → update order, exposedFields, plannerNote
-POST   /api/v1/venues/proposals/{id}/venues/{pvId}/labels/{labelId}
-DELETE /api/v1/venues/proposals/{id}/venues/{pvId}/labels/{labelId}
+POST   /api/v1/catalog/venues/proposals/{id}/venues          → add venue (venueId, order)
+DELETE /api/v1/catalog/venues/proposals/{id}/venues/{pvId}
+PATCH  /api/v1/catalog/venues/proposals/{id}/venues/{pvId}   → update order, exposedFields, plannerNote
+POST   /api/v1/catalog/venues/proposals/{id}/venues/{pvId}/labels/{labelId}
+DELETE /api/v1/catalog/venues/proposals/{id}/venues/{pvId}/labels/{labelId}
 
 // Labels
-GET    /api/v1/venues/proposals/{id}/labels
-POST   /api/v1/venues/proposals/{id}/labels
-PATCH  /api/v1/venues/proposals/{id}/labels/{labelId}
-DELETE /api/v1/venues/proposals/{id}/labels/{labelId}
+GET    /api/v1/catalog/venues/proposals/{id}/labels
+POST   /api/v1/catalog/venues/proposals/{id}/labels
+PATCH  /api/v1/catalog/venues/proposals/{id}/labels/{labelId}
+DELETE /api/v1/catalog/venues/proposals/{id}/labels/{labelId}
 
 // History
-GET    /api/v1/venues/proposals/{id}/events          → ProposalEvent[]
+GET    /api/v1/catalog/venues/proposals/{id}/events          → ProposalEvent[]
 
 // Snapshot
-GET    /api/v1/venues/proposals/{id}/snapshot        → ProposalSnapshot (only if APPROVED)
+GET    /api/v1/catalog/venues/proposals/{id}/snapshot        → ProposalSnapshot (only if APPROVED)
 
 // AI assist
-POST   /api/v1/venues/proposals/{id}/ai-assist       → AIAssistResponse
+POST   /api/v1/catalog/venues/proposals/{id}/ai-assist       → AIAssistResponse
 
 // src/shared/api/client-board.ts  (public — no auth)
 
-GET    /api/v1/venues/share/{token}                              → ClientBoardResponse (venues with exposedFields only)
-PATCH  /api/v1/venues/share/{token}/venues/{pvId}/preference    → set ClientPreference
-POST   /api/v1/venues/share/{token}/venues/{pvId}/notes         → ClientNote
-POST   /api/v1/venues/share/{token}/approve                     → triggers PROPOSAL_APPROVED + snapshot
+GET    /api/v1/catalog/venues/share/{token}                              → ClientBoardResponse (venues with exposedFields only)
+PATCH  /api/v1/catalog/venues/share/{token}/venues/{pvId}/preference    → set ClientPreference
+POST   /api/v1/catalog/venues/share/{token}/venues/{pvId}/notes         → ClientNote
+POST   /api/v1/catalog/venues/share/{token}/approve                     → triggers PROPOSAL_APPROVED + snapshot
 ```
 
 ---
@@ -603,14 +605,14 @@ foundation-ui-blank/src/
 ### MSW fixture scope for prototype
 
 ```
-GET  /api/v1/venues/proposals             → 5–8 proposals across all statuses
-GET  /api/v1/venues/proposals/{id}         → full proposal with 3–5 venues, labels, events
-POST /api/v1/venues/proposals             → create (echo back with id)
-PATCH /api/v1/venues/proposals/{id}/venues/{pvId}  → update preference/note
-GET  /api/v1/venues/share/{token}          → client board response (2 fixture tokens)
-PATCH /api/v1/venues/share/{token}/venues/{pvId}/preference
-POST /api/v1/venues/share/{token}/approve  → returns snapshot
-GET  /api/v1/venues/proposals/{id}/events  → 8–12 events across actorTypes
+GET  /api/v1/catalog/venues/proposals             → 5–8 proposals across all statuses
+GET  /api/v1/catalog/venues/proposals/{id}         → full proposal with 3–5 venues, labels, events
+POST /api/v1/catalog/venues/proposals             → create (echo back with id)
+PATCH /api/v1/catalog/venues/proposals/{id}/venues/{pvId}  → update preference/note
+GET  /api/v1/catalog/venues/share/{token}          → client board response (2 fixture tokens)
+PATCH /api/v1/catalog/venues/share/{token}/venues/{pvId}/preference
+POST /api/v1/catalog/venues/share/{token}/approve  → returns snapshot
+GET  /api/v1/catalog/venues/proposals/{id}/events  → 8–12 events across actorTypes
 ```
 
 Fixture data must include:
