@@ -13,7 +13,6 @@
 - [master-venue.md](master-venue.md) — the master catalog read and admin surfaces
 - [services.md](services.md) — two-phase presigned URL upload flow, S3 key layout
 - [events.md](events.md) — the `venue.asset.uploaded` event published when an asset is confirmed
-- [ui-venue-management.md](ui-venue-management.md) — UI integration for the venue screens
 - [roadmap-decisions.md](roadmap-decisions.md) — proposals, client board and plan gating that are not built yet
 
 ---
@@ -524,7 +523,7 @@ The `Plan upgrade required` (403) response adds a `featureCode` extension proper
 These surfaces are described in other Shortlisty design docs but do not exist in `docintelligence-catalog-service`. They are listed here so the gap is explicit, not to be treated as implemented API.
 
 - **Annotations** (`POST/PATCH/DELETE /venues/{id}/annotations`) — personal notes, tags, ratings and bookmarks. No annotation table, mapper or resource exists. The `venue_smart_notes` surface is a different, implemented feature.
-- **Proposals and the client board** (`/venues/proposals/**`, public `/venues/share/{token}`) — the Deal Workspace shortlist, share token, approval snapshot and client-only view. No proposal tables, resources or public board exist. See [ui-deal-workspace.md](ui-deal-workspace.md).
+- **Proposals and the client board** (`/venues/proposals/**`, public `/venues/share/{token}`) — the Deal Workspace shortlist, share token, approval snapshot and client-only view. No proposal tables, resources or public board exist.
 - **Metadata field history** (`GET /venues/{id}/metadata/{field}/history`) — there is no metadata event table and no per-field provenance history. `metadata` is a single JSONB document replaced whole.
 - **Extraction jobs** (`GET /venues/{id}/extractions`) — jobs are not persisted as queryable records; the processing worker emits status onto the asset row instead.
 - **Explicit promote from master venue** (`POST /venues/from-master-venue/{id}`) — a tenant links a venue to a master entry only by passing `masterVenueId` at create time.

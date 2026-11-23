@@ -61,6 +61,10 @@
 - `docs/business/personal-venue-catalog/sales/` → `docs/business/personal-venue-catalog/superseded-sales-materials/`. Folder renamed to mark the four sales docs (pitch, battlecards, objections, messaging) as superseded reference material kept for history, not the active sales position. AGENTS.md §2 structure tree, §4.7 heading path, and README.md index updated to the new path. The four files keep their `[!NOTE]` callouts pointing at the DSR direction; dated CHANGELOG entries that reference the old `docs/business/sales/` path are left as-is because they accurately describe the state at the time.
 - `AGENTS.md` §4.7 — messaging.md status field extended from three values (`Candidate`, `Approved`, `Retired`) to four: added `Superseded`. `Retired` now means "dropped with no direct replacement"; `Superseded` means "replaced by a newer entry" and must link to that replacement. Mirrors the existing `Superseded` status for decision docs (§4.6).
 
+### Removed
+
+- `docs/platform/ui-venue-management.md`, `docs/platform/ui-deal-workspace.md`, `docs/platform/ui-shared-packages.md` — Removed the three design-only UI specs; the venue, proposal and shared-package screens they describe are not built. Document-map rows, `## Related documents` entries, the reference in `architecture-overview.md`'s UI section and the root `README.md` architecture blurb were pruned from `AGENTS.md` §2, `docs/platform/README.md`, `architecture-overview.md`, `api.md` and `data-model.md`.
+
 ---
 
 ## 2026-08-08

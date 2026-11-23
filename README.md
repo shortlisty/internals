@@ -84,7 +84,7 @@ Two products that only work together. The catalog feeds the pitch; the pitch pro
 | [API Surface](docs/platform/api.md)                    | Engineers             | REST endpoints, DTOs, plan gates                         |
 | [Event Contracts](docs/platform/events.md)             | Engineers             | RabbitMQ routing keys, queues, plan entitlements         |
 
-The Architecture Reference is the hub for all platform documents, including search, aggregation, observability, and the UI specifications.
+The Architecture Reference is the hub for all platform documents, including search, aggregation, and observability.
 
 ### Roadmap
 

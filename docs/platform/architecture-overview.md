@@ -20,9 +20,6 @@
 | [events.md](events.md)                           | RabbitMQ event contracts, plan entitlement mapping                                                                                   |
 | [observability.md](observability.md)             | Prometheus metrics, Grafana dashboards, security model                                                                               |
 | [roadmap-decisions.md](roadmap-decisions.md)     | Open decisions, pre-Sprint 1 tasks, Phase 2/3 design backlog                                                                         |
-| [ui-venue-management.md](ui-venue-management.md) | UI: venue CRUD form, list, form spec, component structure, themes/skins, addon placement                                             |
-| [ui-deal-workspace.md](ui-deal-workspace.md)     | UI: Deal Workspace — proposal assembly, client board, immutable history, approval snapshot                                           |
-| [ui-shared-packages.md](ui-shared-packages.md)   | UI: shared npm package `@shortlisty/ui-types` — types, constants, form spec; drift prevention, file: prototype path, npmjs promotion |
 
 ---
 
@@ -407,11 +404,11 @@ New routes added to TanStack Router:
 | `/proposals/:id` | Member   | Proposal board (planner) |
 | `/share/:token`  | **none** | Client board (public)    |
 
-Shared types (`AnyVenue`, `VenueMetadata`, `Proposal`, `ProposalEvent`, etc.) and the form spec live in `@shortlisty/ui-types` — a shared npm package (referenced via `file:` during prototyping). See [ui-shared-packages.md](ui-shared-packages.md).
+Shared types (`AnyVenue`, `VenueMetadata`, `Proposal`, `ProposalEvent`, etc.) and the form spec live in `@shortlisty/ui-types` — a shared npm package (referenced via `file:` during prototyping).
 
 Reuse without modification: auth flows, session management, token refresh, team management, billing/entitlements (`FeatureGate`, `useEntitlements`), notification bell.
 
-Prototype first in `foundation-ui-blank` (no auth, MSW mocks). Full component structure, form spec, theme/skin pattern, and API integration: see [ui-venue-management.md](ui-venue-management.md) and [ui-deal-workspace.md](ui-deal-workspace.md).
+Prototype first in `foundation-ui-blank` (no auth, MSW mocks).
 
 ---
 

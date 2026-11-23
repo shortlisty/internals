@@ -21,9 +21,6 @@
 | [master-venue.md](master-venue.md)                   | cold-start · dedup · merge                                                   | Cold-start channels, alias normalisation, implemented `MasterVenueMatchService` gap-fill, the design-only full `MC_INHERIT` algorithm and calibration         |
 | [observability.md](observability.md)                 | §12 Observability · §13 Security                                             | What the services emit today (Actuator, Micrometer defaults, `JVM.json`, JSON logs), design-only product metrics, tenant isolation, GDPR, asset access        |
 | [roadmap-decisions.md](roadmap-decisions.md)         | §15 Open Decisions · §17 Next Steps                                          | Resolved and pending ADRs with "Code today" notes, pre-Sprint 1 design targets, Phase 2/3 backlog, strategic bets                                             |
-| [ui-venue-management.md](ui-venue-management.md)     | UI spec                                                                      | Design-only venue and master-venue screens, shared entity/form patterns, prototype path, implemented `/api/v1/catalog` endpoint mapping                       |
-| [ui-deal-workspace.md](ui-deal-workspace.md)         | UI spec                                                                      | Design-only proposal board, client share flow, approval snapshot, planner/client interaction model, proposed `/api/v1/catalog` routes                         |
-| [ui-shared-packages.md](ui-shared-packages.md)       | UI shared packages                                                           | Design-only `@shortlisty/ui-types` package, prototype `packages/ui-types/` layout, addon/package boundaries, promotion path                                   |
 
 ---
 

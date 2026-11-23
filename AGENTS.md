@@ -63,10 +63,7 @@ system-design-documentation/
     │   ├── events.md                  ← RabbitMQ event contracts and plan entitlements
     │   ├── master-venue.md          ← Master catalog seeding, dedup, MC_INHERIT merge
     │   ├── observability.md           ← Prometheus metrics and tenant data isolation model
-    │   ├── roadmap-decisions.md       ← Open architecture decisions and Phase 2/3 backlog
-    │   ├── ui-venue-management.md     ← UI spec: venue management screens
-    │   ├── ui-deal-workspace.md       ← UI spec: deal workspace screens
-    │   └── ui-shared-packages.md      ← UI shared npm packages
+    │   └── roadmap-decisions.md       ← Open architecture decisions and Phase 2/3 backlog
     ├── roadmap/
     │   ├── vision.md                  ← Product direction and strategic bets (not a changelog)
     │   ├── feature-checklist.md       ← Mid-level prioritized product feature checklist (P0–P3)

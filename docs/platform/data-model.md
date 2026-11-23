@@ -12,8 +12,6 @@
 - [aggregation.md](aggregation.md) — how conflicting field values are resolved at write time
 - [master-venue.md](master-venue.md) — `public.master_venue` tables and MC_INHERIT provenance
 - [etl-pipeline.md](etl-pipeline.md) — the extraction pipeline that writes the derived venue, its embedding and its text contents
-- [ui-venue-management.md](ui-venue-management.md) — UI types, form spec, asset gallery components
-- [ui-shared-packages.md](ui-shared-packages.md) — `@shortlisty/ui-types`: TypeScript mirrors of all entities here
 
 ---
 
