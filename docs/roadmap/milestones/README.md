@@ -39,7 +39,7 @@ Milestones follow the product layer architecture from [Vision](../vision.md#prod
 Foundation  →  Personal Venue Catalog (data layer)  →  Digital Sales Room (output layer)  →  Platform (v1.0)  →  Post-v1.0 scaling
 ```
 
-You cannot ship the Digital Sales Room (output layer) before the Personal Venue Catalog (data layer) has at least the core ingestion + extraction + search working. The catalog feeds the pitch board — no catalog, no board.
+You cannot ship the Digital Sales Room (output layer) before the Personal Venue Catalog (data layer) has at least the core ingestion + extraction + search working. The catalog feeds the salesroom board — no catalog, no board.
 
 ### Version numbering convention
 
@@ -137,7 +137,7 @@ Milestone-level ideas that have not been formalised yet. Capture them so they ar
 
 | Candidate milestone        | Proposed version | Why it matters                                                                                                                                                                        | Blocked by                                                                                             |
 | -------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Database decomposition     | Post-v1.0        | Split shared PostgreSQL into catalog_db and pitch_db when read/write patterns diverge or operational pressure demands it. See [D13](../decisions/D13-shared-database-per-product.md). | v1.0 `Completed`; operational signal (query contention or schema coupling cost) must justify the split |
+| Database decomposition     | Post-v1.0        | Split shared PostgreSQL into catalog_db and salesroom_db when read/write patterns diverge or operational pressure demands it. See [D13](../decisions/D13-shared-database-per-product.md). | v1.0 `Completed`; operational signal (query contention or schema coupling cost) must justify the split |
 | Advanced search & filters  | v0.2+            | Saved searches, filter presets, alerting on new venues matching a saved query.                                                                                                        | v0.1 `Completed`                                                                                       |
 | Multi-tenant admin tooling | Post-v1.0        | Platform admin dashboards, per-tenant usage metrics, support tooling for "find this venue across all tenants" queries.                                                                | v1.0 `Completed`, billing integration epic at least `Not started`                                      |
 | Docling full rollout       | v0.2+            | High-fidelity table + layout PDF parsing replacing Tika for floor plans and spec sheets. Decision D2 anchors this at Phase 2.                                                         | v0.1 `Completed` with Tika baseline accuracy measured                                                  |

@@ -19,7 +19,7 @@ Shortlisty combines robust venue data management with a client-facing presentati
 
 The agency builds a private venue library — uploading PDFs, floor plans, photos, and spec sheets. Shortlisty reads them and extracts the details that matter: capacity in every configuration, catering policy, AV specs, restrictions, contacts, pricing indicators. The library becomes structured and searchable.
 
-When a client brief comes in, the planner picks venues from the library and generates an interactive pitch board — a private web page the client opens on any device. The client browses the options, asks questions, adjusts the spec, and approves. When they click Approve, the system locks a timestamped snapshot: an immutable record of exactly what was agreed.
+When a client brief comes in, the planner picks venues from the library and generates an interactive salesroom board — a private web page the client opens on any device. The client browses the options, asks questions, adjusts the spec, and approves. When they click Approve, the system locks a timestamped snapshot: an immutable record of exactly what was agreed.
 
 The brief arrives. The pitch goes out in minutes. The client approves the same day.
 
@@ -29,7 +29,7 @@ The brief arrives. The pitch goes out in minutes. The client approves the same d
 
 **Personal Venue Catalog** — the agency's private library. Documents go in, structured venue profiles come out. Searchable by capacity, catering policy, location, amenities. The data layer.
 
-**Digital Sales Room** — the client-facing pitch board. Select venues, share a link, get sign-off. The output layer.
+**Digital Sales Room** — the client-facing salesroom board. Select venues, share a link, get sign-off. The output layer.
 
 Neither works without the other. The catalog feeds the pitch. The pitch generates the approval.
 
@@ -50,7 +50,7 @@ Neither works without the other. The catalog feeds the pitch. The pitch generate
 1. Connect your Drive, Notion, or email — or upload files directly
 2. Shortlisty extracts and structures the venue data automatically
 3. Verify key fields with one click where the AI needs a check
-4. Select venues for a brief, generate a pitch board, share a link
+4. Select venues for a brief, generate a salesroom board, share a link
 5. AI reviews the draft board against the brief — flags missing data, capacity mismatches, and low-confidence fields before it goes to the client
 6. Client reviews, adjusts, and approves — one click, any device
 7. The approved spec is locked with a timestamp and source citations
@@ -59,9 +59,9 @@ Neither works without the other. The catalog feeds the pitch. The pitch generate
 
 ## How we make money
 
-**$150/month per agency** — full library, full pitch board, unlimited team members. One approved deal pays for months.
+**$150/month per agency** — full library, full salesroom board, unlimited team members. One approved deal pays for months.
 
-**$300/month for larger teams** — priority processing, API access, white-label pitch boards.
+**$300/month for larger teams** — priority processing, API access, white-label salesroom boards.
 
 **Future** — venues pay for a verified public profile that agencies can pull into pitches directly, without manual ingestion.
 

@@ -29,9 +29,9 @@ Shortlisty closes the brief-to-approval loop in two steps.
 
 **Step 1 — Build the library.** The agency connects their existing files (Drive, Notion, email) and uploads venue documents. Shortlisty extracts the structured data — capacity, catering policy, AV specs, restrictions, contacts — and builds a searchable venue catalog. A human verification step keeps the data trustworthy.
 
-**Step 2 — Generate and close the pitch.** For a client brief, the planner selects venues from the catalog and generates an interactive pitch board — a private web page the client opens on any device. The client browses, asks questions, adjusts the spec, and approves. On approval, the system locks a timestamped snapshot: an immutable record of everything agreed, with source citations.
+**Step 2 — Generate and close the pitch.** For a client brief, the planner selects venues from the catalog and generates an interactive salesroom board — a private web page the client opens on any device. The client browses, asks questions, adjusts the spec, and approves. On approval, the system locks a timestamped snapshot: an immutable record of everything agreed, with source citations.
 
-**The aha moment:** a client brief arrives, the planner generates a pitch board in under five minutes, the client approves the same day. No PDF. No scattered threads. One link, one approval, one record.
+**The aha moment:** a client brief arrives, the planner generates a salesroom board in under five minutes, the client approves the same day. No PDF. No scattered threads. One link, one approval, one record.
 
 Product structure: [product.md](product.md).
 
@@ -81,7 +81,7 @@ EA, HR, or events leads at mid-to-large companies running quarterly offsites, an
 
 ## Core value propositions
 
-**Close briefs faster.** A pitch board takes minutes, not hours. Clients approve the same day instead of the same week. Agencies win business that slower competitors lose.
+**Close briefs faster.** A salesroom board takes minutes, not hours. Clients approve the same day instead of the same week. Agencies win business that slower competitors lose.
 
 **One agreed record.** The approved snapshot is the source of truth. No post-event dispute about what was confirmed. No reconstructing a chain of WhatsApp messages to find out what was agreed.
 
@@ -158,7 +158,7 @@ EA, HR, or events leads at mid-to-large companies running quarterly offsites, an
 ### Business — $300/month per agency
 
 - Everything in Pro
-- White-label pitch boards (agency branding, custom domain)
+- White-label salesroom boards (agency branding, custom domain)
 - Priority AI processing queue
 - API access
 - Extended retention
@@ -190,9 +190,9 @@ At 100 Pro agencies: $15,000 MRR. AI processing and storage costs at that scale:
 Direct and concierge. No paid acquisition.
 
 - Identify 20–30 agencies in one target city (Naples, Austin, or Nashville — see cold-start strategy)
-- Reach out directly: "I built a tool that generates a client pitch board from your venue files in 5 minutes — want to try it on your next brief?"
+- Reach out directly: "I built a tool that generates a client salesroom board from your venue files in 5 minutes — want to try it on your next brief?"
 - Concierge onboarding: agency shares their Drive folder, team imports their first 20 venues for free
-- The demo is the pitch board itself — no explainer needed, show the client link
+- The demo is the salesroom board itself — no explainer needed, show the client link
 
 ### Phase 2 — 10 to 100 agencies
 
@@ -204,13 +204,13 @@ Direct and concierge. No paid acquisition.
 
 ### Retention
 
-- Onboarding sequence: day 1 (first venue), day 3 (first pitch board), day 7 (first client approval)
+- Onboarding sequence: day 1 (first venue), day 3 (first salesroom board), day 7 (first client approval)
 - Monthly changelog — build the habit of checking what is new
 - Upgrade prompts at natural limits (team size, storage, branding)
 
 ### Viral loop
 
-Every pitch board sent to a client is a passive product demo. The "Powered by Shortlisty" footer on the free tier reaches event buyers who then ask their own agencies "what is this tool you used?" One paying agency can introduce the product to ten potential clients per month.
+Every salesroom board sent to a client is a passive product demo. The "Powered by Shortlisty" footer on the free tier reaches event buyers who then ask their own agencies "what is this tool you used?" One paying agency can introduce the product to ten potential clients per month.
 
 ---
 
@@ -235,13 +235,13 @@ Agencies will rely on the approval snapshot to resolve disputes. Mitigation: be 
 Event agencies regularly sign NDAs that create legal obligations around client information. Any platform that processes or stores that information — including AI extraction — is part of that obligation. Mitigation: tenant isolation, encryption at rest and in transit, and explicit exclusion of customer data from model training are table-stakes, not differentiators. The Enterprise tier must offer a signed DPA and Azure OpenAI processing with defined data residency before targeting agencies with enterprise clients or formal procurement processes. Never downplay this concern in a sales conversation — acknowledge it fully and map the prospect to the right tier.
 
 **The personal touch is a real concern, especially in wedding and high-value event segments.**
-Some agency owners and clients — particularly in the wedding market — see AI tooling as incompatible with the trust-based, relationship-driven nature of their work. Mitigation: nothing in Shortlisty communicates with the client on the agency's behalf. The AI is invisible to the client. The pitch board is agency-branded, agency-written, and agency-curated. The personal touch is not removed — it is freed up. Position this explicitly: Shortlisty removes the 45 minutes of file-hunting so the planner can spend 45 more minutes on the part that only a human can do.
+Some agency owners and clients — particularly in the wedding market — see AI tooling as incompatible with the trust-based, relationship-driven nature of their work. Mitigation: nothing in Shortlisty communicates with the client on the agency's behalf. The AI is invisible to the client. The salesroom board is agency-branded, agency-written, and agency-curated. The personal touch is not removed — it is freed up. Position this explicitly: Shortlisty removes the 45 minutes of file-hunting so the planner can spend 45 more minutes on the part that only a human can do.
 
 ---
 
 ## Open questions
 
-- What is the minimum catalog size before the pitch board feels useful? Hypothesis: 10 venues in the relevant category is enough for a first pitch.
+- What is the minimum catalog size before the salesroom board feels useful? Hypothesis: 10 venues in the relevant category is enough for a first pitch.
 - Do clients prefer to approve inside the board, or do they want to export a PDF and sign it separately? Test with first 10 agencies.
 - Which city to launch in first? Naples (EU, low competition), Austin (US, active market), or Nashville (US, fastest-growing event market)?
 - Is $150/month the right entry price, or does starting at $99 accelerate early adoption enough to offset lower ACV?
@@ -249,4 +249,4 @@ Some agency owners and clients — particularly in the wedding market — see AI
 
 ---
 
-**Docs:** [Digital Sales Room](README.md) · [Product Structure](product.md) · [Pitch Mechanics](pitch-mechanics.md)
+**Docs:** [Digital Sales Room](README.md) · [Product Structure](product.md) · [Pitch Mechanics](salesroom-mechanics.md)

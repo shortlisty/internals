@@ -13,7 +13,7 @@ Shortlisty is the collaborative workspace where event agencies turn their venue 
 
 ## Where we are now
 
-The product concept has evolved. The original design — a private venue catalog with AI extraction and semantic search — remains the correct data layer. The position has sharpened: the primary output is not an internal search engine, but a client-facing interactive pitch board that ends with a mutually approved specification.
+The product concept has evolved. The original design — a private venue catalog with AI extraction and semantic search — remains the correct data layer. The position has sharpened: the primary output is not an internal search engine, but a client-facing interactive salesroom board that ends with a mutually approved specification.
 
 Architecture and domain model are settled and documented. The platform foundation is ready and the first services have shipped. Work has moved on to the master venue catalog, with tenant venue features next. Product documents — both layers, plus the market and competitive analysis — live under [docs/business](../business/).
 
@@ -25,7 +25,7 @@ Event agencies and independent event managers — the professionals whose job is
 
 Two roles matter on every project:
 
-**The agency (planner side)** — builds and maintains the venue library, assembles a shortlist for a client brief, generates the pitch board, answers questions, and drives toward approval.
+**The agency (planner side)** — builds and maintains the venue library, assembles a shortlist for a client brief, generates the salesroom board, answers questions, and drives toward approval.
 
 **The client (buyer side)** — reviews the shortlist, asks questions, indicates preferences, and gives the final sign-off. They do not need an account or any training. They open a link.
 
@@ -65,13 +65,13 @@ The agency's private library of venues, structured and searchable. Documents com
 Full design: [Personal Venue Catalog](../business/personal-venue-catalog/product.md).
 
 **Layer 2 — Digital Sales Room** (output layer)
-The client-facing pitch board. The planner selects venues from the catalog, the system assembles an interactive web page — photos, floor plans, metadata, a configurable spec — and shares a private link. The client browses, comments, and approves. When they click Approve, the system freezes a snapshot: an immutable record of every field, file, and decision, timestamped and attributed. That snapshot is the Single Source of Truth for the event.
+The client-facing salesroom board. The planner selects venues from the catalog, the system assembles an interactive web page — photos, floor plans, metadata, a configurable spec — and shares a private link. The client browses, comments, and approves. When they click Approve, the system freezes a snapshot: an immutable record of every field, file, and decision, timestamped and attributed. That snapshot is the Single Source of Truth for the event.
 
 Full design: [Digital Sales Room for Events](../business/digital-sales-room-for-events/).
 
 ```
 Personal Venue Catalog  →  data layer  (ingestion, ETL, metadata, search)
-Digital Sales Room      →  output layer (pitch board, client portal, snapshot)
+Digital Sales Room      →  output layer (salesroom board, client portal, snapshot)
 ```
 
 The knowledge base layer (SOPs, retrospectives, templates, vendor registry) is a secondary reinforcement layer — it makes the catalog richer and the pitch faster, but it is never the primary reason an agency adopts Shortlisty.
@@ -80,7 +80,7 @@ The knowledge base layer (SOPs, retrospectives, templates, vendor registry) is a
 
 ## Strategic bets
 
-**The pitch board is the buying trigger, not the catalog.**
+**The salesroom board is the buying trigger, not the catalog.**
 Agencies will pay for a tool that directly accelerates client sign-off and makes their proposals look premium. They will not pay for a better file organiser. The catalog is a prerequisite, but the value event — the moment that justifies the subscription — is when the client opens the board and approves in the same session.
 
 **Speed of response is a competitive differentiator for agencies.**
@@ -93,7 +93,7 @@ Agencies and clients regularly disagree after the fact about what was agreed. An
 The catalog's value depends on extracted data being trustworthy. Real venue documents vary enormously in format and quality. Before any accuracy claims reach customers, 50 real venue documents must be processed and measured. Human-in-the-loop verification is a first-class feature, not a workaround.
 
 **The client side cannot require onboarding.**
-The client opens a link. That is the entire onboarding. If the experience requires an account, an app download, or any explanation — it will fail. The pitch board must be self-evident on first open, on any device.
+The client opens a link. That is the entire onboarding. If the experience requires an account, an app download, or any explanation — it will fail. The salesroom board must be self-evident on first open, on any device.
 
 ---
 
@@ -121,7 +121,7 @@ Once the pitch-to-approval loop is proven and trusted, the platform can grow in 
 
 **Upward:** deeper collaboration features — inline comments, version history, multi-stakeholder voting on the client side, integration with calendar and booking tools to bridge the gap between approval and execution.
 
-**Inward:** the agency's operational knowledge base. Event agencies accumulate institutional knowledge that lives in people's heads and scattered files — how to run a client intake, what went wrong at a particular venue last June, which AV supplier to call at midnight, which email template reliably moves a hesitant client to approval. Once the catalog and pitch board are trusted daily tools, Shortlisty becomes the natural home for that knowledge too: standard operating procedures attached as live checklists to Deal Rooms, structured post-event retrospectives that enrich venue profiles with real experience, reusable brief and communication templates, and a curated vendor registry with performance notes. The more operational knowledge an agency stores, the more the platform becomes irreplaceable — and the better the next pitch gets. This is the direction that turns Shortlisty from a productivity tool into the agency's long-term institutional memory.
+**Inward:** the agency's operational knowledge base. Event agencies accumulate institutional knowledge that lives in people's heads and scattered files — how to run a client intake, what went wrong at a particular venue last June, which AV supplier to call at midnight, which email template reliably moves a hesitant client to approval. Once the catalog and salesroom board are trusted daily tools, Shortlisty becomes the natural home for that knowledge too: standard operating procedures attached as live checklists to Sales Rooms, structured post-event retrospectives that enrich venue profiles with real experience, reusable brief and communication templates, and a curated vendor registry with performance notes. The more operational knowledge an agency stores, the more the platform becomes irreplaceable — and the better the next pitch gets. This is the direction that turns Shortlisty from a productivity tool into the agency's long-term institutional memory.
 
 ---
 

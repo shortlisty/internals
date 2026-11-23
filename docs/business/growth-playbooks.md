@@ -7,10 +7,10 @@
 
 ## Principles
 
-1. **The pitch board is the product demo.** Every board sent to a client is a passive acquisition channel.
+1. **The salesroom board is the product demo.** Every board sent to a client is a passive acquisition channel.
 2. **Concierge first.** Empty catalog = empty value. We import the first venues for the agency.
 3. **One city, one ICP.** Small–mid agencies (5–50 people). Fast decision, high word-of-mouth density.
-4. **Measure approvals, not signups.** North-star metric: pitch boards approved per team per month.
+4. **Measure approvals, not signups.** North-star metric: salesroom boards approved per team per month.
 5. **No paid acquisition until 10 paying agencies.** Direct + community only.
 
 ---
@@ -24,14 +24,14 @@
 | Step | Action                                                                                                                                          | Owner         | Success signal                    |
 | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------- | --------------------------------- |
 | 1    | Build list of 30 agencies (LinkedIn + local directories + MPI/ILEA chapters)                                                                    | Founder       | 30 qualified contacts             |
-| 2    | Personalized outreach: "I built a tool that turns your venue files into a client pitch board in 5 minutes — want to try it on your next brief?" | Founder       | 8–12 replies                      |
+| 2    | Personalized outreach: "I built a tool that turns your venue files into a client salesroom board in 5 minutes — want to try it on your next brief?" | Founder       | 8–12 replies                      |
 | 3    | 15-min call → offer free import of first 20 venues                                                                                              | Founder       | 6–8 accept                        |
-| 4    | Concierge import + first pitch board generated for a real brief                                                                                 | Founder + eng | Agency sends board to real client |
+| 4    | Concierge import + first salesroom board generated for a real brief                                                                                 | Founder + eng | Agency sends board to real client |
 | 5    | Follow up after first client interaction; convert to paid                                                                                       | Founder       | 10 paying                         |
 
 **Talking points that work:**
 
-- Time to first pitch board (minutes, not hours)
+- Time to first salesroom board (minutes, not hours)
 - Client can approve the same day
 - Immutable record of what was agreed
 - Knowledge stays when a planner leaves
@@ -53,12 +53,12 @@
 | Day | Trigger                    | Action                                                                        |
 | --- | -------------------------- | ----------------------------------------------------------------------------- |
 | 0   | Signup                     | Concierge or self-serve: import ≥ 5 venues (or use master-venue backdrop)     |
-| 1   | First venue ready          | In-app prompt: "Generate your first pitch board"                              |
+| 1   | First venue ready          | In-app prompt: "Generate your first salesroom board"                              |
 | 3   | No pitch yet               | Email + in-app: "Pick a real brief this week and send a board"                |
 | 7   | Pitch sent, no client open | Nudge: "Client hasn't opened the board yet — want a short reminder template?" |
 | 14  | Still no approval          | Personal check-in: "What blocked the approval?"                               |
 
-**Activation metric:** % of new agencies that generate ≥ 1 pitch board and receive ≥ 1 client open within 7 days.
+**Activation metric:** % of new agencies that generate ≥ 1 salesroom board and receive ≥ 1 client open within 7 days.
 
 **Kill criterion:** If < 40% of agencies reach first pitch in 14 days → improve onboarding / empty-state UX before scaling acquisition.
 
@@ -89,13 +89,13 @@
    - 1 free month for every paying referral that converts
    - Make it visible in the agency dashboard after first approval
 
-**Content rule:** Always show the pitch board. Never lead with "AI extraction" or "venue library".
+**Content rule:** Always show the salesroom board. Never lead with "AI extraction" or "venue library".
 
 ---
 
 ## Playbook 4 — Viral loop (built-in)
 
-**Mechanism:** Every free-tier pitch board carries a small "Powered by Shortlisty" footer.
+**Mechanism:** Every free-tier salesroom board carries a small "Powered by Shortlisty" footer.
 
 **Loop:**
 Agency A sends board → Client sees Shortlisty → Client asks their other agencies "what tool is this?" → Agency B hears about it from a client.
@@ -129,7 +129,7 @@ Agency A sends board → Client sees Shortlisty → Client asks their other agen
 
 **Churn risk signals:**
 
-- No pitch board generated in 30 days
+- No salesroom board generated in 30 days
 - Only one user active in a multi-person agency
 - Catalog stays under 10 venues
 
@@ -141,7 +141,7 @@ Agency A sends board → Client sees Shortlisty → Client asks their other agen
 
 Current:
 
-- Pro $150/mo — full catalog + pitch boards + unlimited team
+- Pro $150/mo — full catalog + salesroom boards + unlimited team
 - Business $300/mo — white-label + priority + API
 
 **Experiments (run after 20+ paying):**
@@ -165,7 +165,7 @@ Current:
 | Referral / "saw it on a board" signups | Monthly   | Growth  |
 | Logo retention (logo-level)            | Monthly   | Founder |
 
-North star remains: **approved pitch boards per team per month**.
+North star remains: **approved salesroom boards per team per month**.
 
 ---
 
@@ -201,7 +201,7 @@ North star remains: **approved pitch boards per team per month**.
 5. **Reddit** — r/selfhosted, r/devops, r/MachineLearning; answer first, link second
 6. **Facebook / industry media** — lower priority; revisit after traction on the channels above
 
-**Open-core line:** Not yet drawn. This is a required decision before the first public announcement. Key question: what stays open (extraction engine? reconciliation logic?) and what stays proprietary (multi-source aggregation, tenant isolation, master venue merge, pitch board output)?
+**Open-core line:** Not yet drawn. This is a required decision before the first public announcement. Key question: what stays open (extraction engine? reconciliation logic?) and what stays proprietary (multi-source aggregation, tenant isolation, master venue merge, salesroom board output)?
 
 **What this playbook is not:**
 

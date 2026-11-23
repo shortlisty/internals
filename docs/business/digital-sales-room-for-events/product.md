@@ -32,13 +32,13 @@ Key capabilities:
 
 ### Layer 2 — Digital Sales Room (output layer)
 
-The client-facing pitch board. The planner selects venues from the catalog, the system assembles an interactive web page, and shares a private link. The client reviews on any device — photos, floor plans, configurable spec, indicative pricing. They can indicate preferences, leave questions, and ultimately approve.
+The client-facing salesroom board. The planner selects venues from the catalog, the system assembles an interactive web page, and shares a private link. The client reviews on any device — photos, floor plans, configurable spec, indicative pricing. They can indicate preferences, leave questions, and ultimately approve.
 
 On approval, the system locks an **immutable snapshot**: a timestamped record of every field, file reference, and decision, attributed to its source. That snapshot is the Single Source of Truth for the event — the record both sides can point to if anything is disputed later.
 
 Key capabilities:
 
-- One-click pitch board generation from selected catalog venues
+- One-click salesroom board generation from selected catalog venues
 - Private shareable link — no client account required
 - Interactive spec: configuration toggles, notes, preference indicators
 - Two-sided collaboration: client comments, agency responses, AI-assisted answers from catalog data
@@ -109,7 +109,7 @@ The closing step.
 
 **Agency-side:** information-dense, fast, built for daily use. Grid-first venue library (Akeneo PIM pattern), side-panel preview on row click (pics.io pattern), inline editing without modal flows. The planner should be able to answer a client question, add a new venue, and generate a pitch in under five minutes without touching a mouse more than necessary.
 
-**Client-side:** minimal, self-evident, mobile-first. One link opens a clean pitch board. No navigation, no menus, no settings. The client sees venues, browses details, and approves. The experience should feel like receiving a premium proposal from a technologically sophisticated agency — not like logging into another SaaS tool.
+**Client-side:** minimal, self-evident, mobile-first. One link opens a clean salesroom board. No navigation, no menus, no settings. The client sees venues, browses details, and approves. The experience should feel like receiving a premium proposal from a technologically sophisticated agency — not like logging into another SaaS tool.
 
 ---
 
@@ -138,4 +138,4 @@ The approved venue snapshot then hands off into Planning Pod / Aisle Planner / H
 
 ---
 
-**Docs:** [Digital Sales Room](README.md) · [Proposal](proposal.md) · [Pitch Mechanics](pitch-mechanics.md) · [Vision](../../roadmap/vision.md)
+**Docs:** [Digital Sales Room](README.md) · [Proposal](proposal.md) · [Pitch Mechanics](salesroom-mechanics.md) · [Vision](../../roadmap/vision.md)

@@ -186,4 +186,4 @@ Full competitive analysis: [comparison.md](../comparison.md).
 
 ---
 
-**Docs:** [What is Shortlisty?](../../README.md) · [Business Proposal](../proposal.md) · [Competitive Landscape](../comparison.md) · [Pitch](pitch.md) · [Objections](objections.md)
+**Docs:** [What is Shortlisty?](../../README.md) · [Business Proposal](../proposal.md) · [Competitive Landscape](../comparison.md) · [Pitch](salesroom.md) · [Objections](objections.md)

@@ -7,10 +7,10 @@
 
 ## Know your venues. Win your clients. 🔵
 
-### Turn the files you already have into a living venue library — then into an interactive pitch board the client can approve the same day.
+### Turn the files you already have into a living venue library — then into an interactive salesroom board the client can approve the same day.
 
 > Your agency has spent years collecting venue decks, floor plans, and spec sheets.
-> Shortlisty reads them, structures them, and turns the right ones into a branded pitch board — ready to send in minutes, ready for the client to approve the same day.
+> Shortlisty reads them, structures them, and turns the right ones into a branded salesroom board — ready to send in minutes, ready for the client to approve the same day.
 > No PDFs. No scattered threads. One link, one approval, one record.
 
 _→ Try it on your next brief_
@@ -45,7 +45,7 @@ _→ [Request Early Access] · [Watch Product Demo]_
 
 ### Effortless shortlisting starts here.
 
-> Get your venue knowledge organised and client-ready from one powerful workspace. From turning scattered files into a living library to generating interactive pitch boards and locking approvals — Shortlisty sets you up for success before the first brief even lands.
+> Get your venue knowledge organised and client-ready from one powerful workspace. From turning scattered files into a living library to generating interactive salesroom boards and locking approvals — Shortlisty sets you up for success before the first brief even lands.
 
 ---
 

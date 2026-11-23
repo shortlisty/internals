@@ -37,7 +37,7 @@ Two products that only work together. The catalog feeds the pitch; the pitch pro
 | Layer                      | What it is                                                                                 | Documented in                                                               |
 | -------------------------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
 | **Personal Venue Catalog** | The agency's private venue library. Documents in, structured profiles out. The data layer. | [Product Structure](docs/business/personal-venue-catalog/product.md)        |
-| **Digital Sales Room**     | The client-facing pitch board that ends in approval. The output layer.                     | [Product Structure](docs/business/digital-sales-room-for-events/product.md) |
+| **Digital Sales Room**     | The client-facing salesroom board that ends in approval. The output layer.                     | [Product Structure](docs/business/digital-sales-room-for-events/product.md) |
 
 ## Documentation index
 
@@ -57,7 +57,7 @@ Two products that only work together. The catalog feeds the pitch; the pitch pro
 | [Overview](docs/business/digital-sales-room-for-events/README.md)                 | Founders, team | DSR concept, relationship to the catalog layer               |
 | [Product Structure](docs/business/digital-sales-room-for-events/product.md)       | Founders, team | Two-layer architecture, capability pillars, UX concept       |
 | [Business Proposal](docs/business/digital-sales-room-for-events/proposal.md)      | Founders, team | ICP, pricing, monetisation, go-to-market, risks              |
-| [Pitch Mechanics](docs/business/digital-sales-room-for-events/pitch-mechanics.md) | Founders, team | Micro-site structure, collaboration layer, approval snapshot |
+| [Pitch Mechanics](docs/business/digital-sales-room-for-events/salesroom-mechanics.md) | Founders, team | Micro-site structure, collaboration layer, approval snapshot |
 | [Cold Start Strategy](docs/business/digital-sales-room-for-events/cold-start.md)  | Founders, team | Seed catalog, concierge onboarding, city expansion           |
 
 ### Personal Venue Catalog — the data layer

@@ -7,11 +7,11 @@
 
 ## Summary
 
-Every new project in an event agency starts the same way: copy last month's brief format, paste the venue shortlist structure, rewrite the intro email. The template library gives agencies a managed collection of reusable scaffolds — brief questionnaires, Deal Room structures, and client communication drafts — that can be applied in one click at the start of a new project. Applied templates create a ready-to-fill instance; the original template stays intact.
+Every new project in an event agency starts the same way: copy last month's brief format, paste the venue shortlist structure, rewrite the intro email. The template library gives agencies a managed collection of reusable scaffolds — brief questionnaires, Sales Room structures, and client communication drafts — that can be applied in one click at the start of a new project. Applied templates create a ready-to-fill instance; the original template stays intact.
 
 ## Why it matters
 
-Agency owners want consistent intake questionnaires and on-brand client communications across the team. Senior managers want juniors to open a new pitch board that already matches the agency's style. Coordinators want to pre-structure a Deal Room and fill in only event-specific details. Without templates, every project starts from scratch and quality drifts between planners.
+Agency owners want consistent intake questionnaires and on-brand client communications across the team. Senior managers want juniors to open a new salesroom board that already matches the agency's style. Coordinators want to pre-structure a Sales Room and fill in only event-specific details. Without templates, every project starts from scratch and quality drifts between planners.
 
 ## Where it could land
 
@@ -21,11 +21,11 @@ Agency owners want consistent intake questionnaires and on-brand client communic
 
 ## In scope
 
-- Create, edit, and delete templates with a type tag: Brief, Deal Room, Communication.
-- Template content editor: rich text for Deal Room and Communication templates; structured question builder for Brief templates (text, multiple-choice, and date field types).
-- Apply a template to a new Deal Room or brief: creates an independent copy (instance); changes to the instance do not affect the master template.
+- Create, edit, and delete templates with a type tag: Brief, Sales Room, Communication.
+- Template content editor: rich text for Sales Room and Communication templates; structured question builder for Brief templates (text, multiple-choice, and date field types).
+- Apply a template to a new Sales Room or brief: creates an independent copy (instance); changes to the instance do not affect the master template.
 - Template library view: list with type filter, search by keyword, and a preview panel.
-- Built-in starter templates shipped with every new tenant account (minimum: one brief template, one Deal Room template, one shortlist delivery email).
+- Built-in starter templates shipped with every new tenant account (minimum: one brief template, one Sales Room template, one shortlist delivery email).
 - Role gate: only owner and editor can create or edit templates; all roles can apply them.
 
 ## Out of scope
@@ -38,7 +38,7 @@ Agency owners want consistent intake questionnaires and on-brand client communic
 
 ## Open questions
 
-- [ ] Should applying a Brief template generate a client-shareable intake form link (like a Deal Room link but for brief collection)? This would significantly extend scope — needs explicit product decision before implementation.
+- [ ] Should applying a Brief template generate a client-shareable intake form link (like a Sales Room link but for brief collection)? This would significantly extend scope — needs explicit product decision before implementation.
 - [x] Are templates tenant-specific or shared globally? Decision: tenant-specific for v1.1. Cross-tenant template sharing is post-v1.1.
 - [ ] Should starter templates be localised (language variants for EN/ES/FR)? Needs decision before first-tenant onboarding in non-English markets.
 

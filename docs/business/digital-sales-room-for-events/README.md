@@ -1,7 +1,7 @@
 # Digital Sales Room for Events
 
 > **Audience:** Founders, team.
-> **Purpose:** Concept overview and document index for the Digital Sales Room (DSR) positioning. Explains the relationship between the catalog data layer and the pitch board output layer, and where to find each document.
+> **Purpose:** Concept overview and document index for the Digital Sales Room (DSR) positioning. Explains the relationship between the catalog data layer and the salesroom board output layer, and where to find each document.
 
 ---
 
@@ -9,7 +9,7 @@
 
 Business and product documentation for the **Digital Sales Room (DSR) for Events** concept — the direction Shortlisty is moving toward after the alignment discussions of July 2026.
 
-The DSR concept in one sentence: an interactive client collaboration workspace where event agencies turn their venue knowledge into a shareable, two-sided pitch board that ends with a mutually signed-off spec.
+The DSR concept in one sentence: an interactive client collaboration workspace where event agencies turn their venue knowledge into a shareable, two-sided salesroom board that ends with a mutually signed-off spec.
 
 ---
 
@@ -17,7 +17,7 @@ The DSR concept in one sentence: an interactive client collaboration workspace w
 
 - `product.md` — product structure and capability pillars for the DSR concept
 - `proposal.md` — business case, ICP, pricing ($150–300/mo), monetisation
-- `pitch-mechanics.md` — how the Pitch Board / Dashboard output works (agency ↔ client collaboration, snapshot on approval)
+- `salesroom-mechanics.md` — how the Pitch Board / Dashboard output works (agency ↔ client collaboration, snapshot on approval)
 - `cold-start.md` — seed data and regional launch strategy (Naples / other tier-2 city approach)
 - `comparison.md` — competitive landscape update: DSR category vs. Qwilr, Dock.us, Trumpet, Pandadoc
 
@@ -25,11 +25,11 @@ The DSR concept in one sentence: an interactive client collaboration workspace w
 
 ## Relationship to Personal Venue Catalog
 
-The **Personal Venue Catalog** ([../personal-venue-catalog/](../personal-venue-catalog/)) is not discarded — it is the data layer inside the DSR. Venues still need to be ingested, structured, and searchable. The position shift is about what the primary **output** is: not search results for the internal team, but an interactive pitch delivered to the client.
+The **Personal Venue Catalog** ([../personal-venue-catalog/](../personal-venue-catalog/)) is not discarded — it is the data layer inside the DSR. Venues still need to be ingested, structured, and searchable. The position shift is about what the primary **output** is: not search results for the internal team, but an interactive salesroom delivered to the client.
 
 ```
 Personal Venue Catalog  →  data layer (ingestion, ETL, metadata, search)
-Digital Sales Room      →  output layer (pitch board, client portal, snapshot)
+Digital Sales Room      →  output layer (salesroom board, client portal, snapshot)
 ```
 
 ---

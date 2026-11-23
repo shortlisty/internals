@@ -144,7 +144,7 @@ Follow-up: "I can send you our data processing summary if you want to share it w
 
 Underlying concern: _I've seen tools get wiped out overnight by a new AI release. I don't want to depend on something that fragile._
 
-Response: The AI is the extraction engine — it reads venue PDFs and pulls out structured fields. The product is the structured knowledge base, the shared team library, the pitch board, and the approval record. Those things have value regardless of which model does the extraction. If a better model ships tomorrow, we swap in the better model and your venue library gets more accurate — nothing breaks, nothing disappears. The risk is not "Claude replaces event management platforms." The risk is building your workflow on tools that are only useful if AI stays exactly as it is today. Shortlisty is designed the other way: AI improves, and the product gets better with it.
+Response: The AI is the extraction engine — it reads venue PDFs and pulls out structured fields. The product is the structured knowledge base, the shared team library, the salesroom board, and the approval record. Those things have value regardless of which model does the extraction. If a better model ships tomorrow, we swap in the better model and your venue library gets more accurate — nothing breaks, nothing disappears. The risk is not "Claude replaces event management platforms." The risk is building your workflow on tools that are only useful if AI stays exactly as it is today. Shortlisty is designed the other way: AI improves, and the product gets better with it.
 
 Follow-up: "What's the actual workflow you'd lose if you had to stop using Shortlisty tomorrow? That's the question to stress-test — is the value in the AI, or in the structured venue knowledge and the client approval record you've built up?"
 
@@ -154,7 +154,7 @@ Follow-up: "What's the actual workflow you'd lose if you had to stop using Short
 
 Underlying concern: _My clients — especially wedding clients — chose me because they trust me as a person, not because I have the best software. I don't want a tool that makes me feel like a machine._
 
-Response: Nothing in Shortlisty sends anything to your client automatically. Every message the client receives is written and sent by you. What the AI does is invisible to the client — it reads your PDFs and structures the data so you have everything at your fingertips when you sit down to write that personal note or pick up the phone. The pitch board the client receives is branded with your agency, written in your voice, and represents your judgment about which venues fit their event. The personal touch is not just present — it is sharper, because you spent ten minutes on the brief instead of forty-five digging through files.
+Response: Nothing in Shortlisty sends anything to your client automatically. Every message the client receives is written and sent by you. What the AI does is invisible to the client — it reads your PDFs and structures the data so you have everything at your fingertips when you sit down to write that personal note or pick up the phone. The salesroom board the client receives is branded with your agency, written in your voice, and represents your judgment about which venues fit their event. The personal touch is not just present — it is sharper, because you spent ten minutes on the brief instead of forty-five digging through files.
 
 Follow-up: "Think about your last high-value brief. How much time did you spend finding and assembling the venue information versus actually thinking about what was right for that client? Which part do you want more time for?"
 
@@ -226,4 +226,4 @@ Follow-up: "What would make you confident this is a long-term tool worth embeddi
 
 ---
 
-**Docs:** [What is Shortlisty?](../../README.md) · [Business Proposal](../proposal.md) · [Competitive Landscape](../comparison.md) · [Pitch](pitch.md) · [Battlecards](battlecards.md)
+**Docs:** [What is Shortlisty?](../../README.md) · [Business Proposal](../proposal.md) · [Competitive Landscape](../comparison.md) · [Pitch](salesroom.md) · [Battlecards](battlecards.md)

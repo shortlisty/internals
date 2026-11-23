@@ -1,13 +1,13 @@
 # Pitch mechanics
 
 > **Audience:** Founders, team.
-> **Purpose:** How the pitch board is structured, what it contains, and how both sides interact with it.
+> **Purpose:** How the salesroom board is structured, what it contains, and how both sides interact with it.
 
 ---
 
 ## What it is technically
 
-The pitch board is a **generated micro-site** — a standalone web page with a unique private URL, produced on demand from the agency's venue catalog and event brief. It lives at a URL like:
+The salesroom board is a **generated micro-site** — a standalone web page with a unique private URL, produced on demand from the agency's venue catalog and event brief. It lives at a URL like:
 
 ```
 pitch.shortlisty.com/p/{slug}             — free / Pro tier
@@ -20,7 +20,7 @@ From the client's perspective it looks and feels like a bespoke agency microsite
 
 ---
 
-## Structure of a pitch board
+## Structure of a salesroom board
 
 ### Header — event context
 
@@ -114,7 +114,7 @@ Gives the planner enough signal to follow up at the right moment without being i
 
 ## AI assistance layer
 
-The pitch board is not just a display layer for catalog data — it is an active workspace where AI helps the planner produce a stronger, more honest pitch faster.
+The salesroom board is not just a display layer for catalog data — it is an active workspace where AI helps the planner produce a stronger, more honest pitch faster.
 
 ### AI as a sparring partner
 
@@ -131,7 +131,7 @@ The goal is a pitch the planner is proud to send, not just a fast one.
 
 ### AI as a narrative coach
 
-The event spec panel and the intro text on a pitch board carry the planner's voice. AI can tighten that narrative — not by writing it, but by checking it:
+The event spec panel and the intro text on a salesroom board carry the planner's voice. AI can tighten that narrative — not by writing it, but by checking it:
 
 - Does the intro text actually reference the client's brief requirements?
 - Is the spec panel internally consistent (date range, format, and guest count agree)?

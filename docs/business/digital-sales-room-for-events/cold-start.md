@@ -11,7 +11,7 @@ A DSR product has two distinct empty-state problems that compound each other.
 
 **Problem 1 — empty catalog.** An agency that signs up and sees an empty venue library cannot generate a pitch. The product is useless until they have at least 10–20 venues ingested. Most agencies will not do that work unprompted.
 
-**Problem 2 — no demo story.** To sell to an agency, you need to show them a live pitch board with venues they recognise. A demo with placeholder data or generic US venues means nothing to an agency in Naples. A demo with Villa D'Angelo, Palazzo Petrucci, and Castel dell'Ovo — venues they know and pitch regularly — is an immediate aha moment.
+**Problem 2 — no demo story.** To sell to an agency, you need to show them a live salesroom board with venues they recognise. A demo with placeholder data or generic US venues means nothing to an agency in Naples. A demo with Villa D'Angelo, Palazzo Petrucci, and Castel dell'Ovo — venues they know and pitch regularly — is an immediate aha moment.
 
 The cold start strategy solves both problems at once: build the regional venue catalog yourself before the first agency signs up. By the time the first conversation happens, the demo is already real and the library is already seeded.
 
@@ -39,11 +39,11 @@ The same logic applies to equivalent cities in other regions: Austin or Nashvill
 
 **Data is easier to get.** The top 30 venues in a mid-size city can be mapped in an evening — Google Maps, local wedding guides, one or two direct calls. Venue coordinators are almost always willing to share their decks when asked directly: "I'm building a tool for event agencies in Naples, can I use your materials?" The answer is usually yes. They want to be found and recommended.
 
-**The demo lands immediately.** Showing a Naples agency a pitch board with Villa D'Angelo and Palazzo Petrucci needs no explanation. They recognise the venues, they understand the value instantly. A generic catalog of 500,000 venues doesn't produce that reaction.
+**The demo lands immediately.** Showing a Naples agency a salesroom board with Villa D'Angelo and Palazzo Petrucci needs no explanation. They recognise the venues, they understand the value instantly. A generic catalog of 500,000 venues doesn't produce that reaction.
 
 **Agencies are reachable and open.** In a city of 20–40 event agencies, everyone knows everyone — same industry groups, same WhatsApp chats, same local conferences. One happy customer refers three colleagues by name. Local agencies are also less saturated with SaaS pitches than agencies in major capitals, and more willing to talk to someone who already knows their market.
 
-The opener writes itself: "I've already built a catalog of the top venues in Naples — want to see a pitch board with your regular spots?"
+The opener writes itself: "I've already built a catalog of the top venues in Naples — want to see a salesroom board with your regular spots?"
 
 ---
 
@@ -51,7 +51,7 @@ The opener writes itself: "I've already built a catalog of the top venues in Nap
 
 ### Target
 
-20–40 venues in the launch city. Enough to generate a credible pitch board for any brief in the 50–300 guest range.
+20–40 venues in the launch city. Enough to generate a credible salesroom board for any brief in the 50–300 guest range.
 
 ### Venue selection criteria
 
@@ -80,7 +80,7 @@ A good seed venue is:
 3. Create a venue record in Shortlisty — name, address, source URL
 4. Upload the documents — this is a live extraction pipeline test
 5. Review the AI output, correct key fields manually
-6. Mark as verified — ready to appear in pitch boards
+6. Mark as verified — ready to appear in salesroom boards
 
 Each venue takes 15–30 minutes end to end. 40 venues is one focused week.
 
@@ -94,7 +94,7 @@ Once the catalog has 20+ verified venues, the demo writes itself.
 
 1. Open the catalog — show a searchable, filterable grid of local venues the prospect recognises
 2. Run a search: "rooftop terrace for 80 guests, cocktail setup" — results appear in seconds
-3. Select three venues, click Generate pitch — the pitch board appears in 10 seconds
+3. Select three venues, click Generate pitch — the salesroom board appears in 10 seconds
 4. Share the link — open it on a phone to show the client view
 5. Click Approve on one venue — show the snapshot
 
@@ -115,7 +115,7 @@ What this means in practice:
 - By the time the first onboarding call happens, the agency already has a populated catalog
 - The first call is a demo of their own data, not a generic demo
 
-This approach eliminates the cold start for the agency completely. The activation barrier drops to near zero. The agency's first experience is a pitch board built from their own venues.
+This approach eliminates the cold start for the agency completely. The activation barrier drops to near zero. The agency's first experience is a salesroom board built from their own venues.
 
 The concierge model does not scale — but it does not need to. The goal is 10 paying agencies, not 1,000. At 10 agencies, the extraction pipeline is validated on real data, the first case studies exist, and word-of-mouth begins.
 
@@ -127,9 +127,9 @@ Before removing the concierge requirement and opening to self-serve signups:
 
 - [ ] Seed catalog: 30+ venues verified in the launch city
 - [ ] Extraction benchmark: 50 real venue documents processed, field-level accuracy documented
-- [ ] Live pitches: at least 3 agencies have sent a Shortlisty pitch board to a real client
+- [ ] Live pitches: at least 3 agencies have sent a Shortlisty salesroom board to a real client
 - [ ] First approval: at least 1 client has approved via the board (not just viewed it)
-- [ ] Onboarding time: average time from signup to first pitch board under 30 minutes
+- [ ] Onboarding time: average time from signup to first salesroom board under 30 minutes
 - [ ] Feedback loop: at least 10 structured agency interviews captured
 
 When these are met, the demo is credible, the pipeline is proven, and the product is ready for unassisted adoption.
@@ -208,7 +208,7 @@ DMCs manage venues across entire regions for corporate clients. They manage more
 - **MPI conferences** — DMCs are heavily represented at MPI WEC and European MPI events
 - **Referral via local agencies** — agencies work with DMCs on out-of-town events and make warm intros
 
-**Opener pattern:** "Most DMCs I talk to manage 200+ venues across 3–5 cities but still run on spreadsheets and 10-year-old Access databases. Shortlisty turns every venue deck you already have into a searchable catalog with one-click client pitch links. Want to see it with 10 of your venues imported free?"
+**Opener pattern:** "Most DMCs I talk to manage 200+ venues across 3–5 cities but still run on spreadsheets and 10-year-old Access databases. Shortlisty turns every venue deck you already have into a searchable catalog with one-click client salesroom links. Want to see it with 10 of your venues imported free?"
 
 ### Outreach cadence: quick start plan for month one
 
@@ -228,25 +228,25 @@ Early adopters do not live in Shortlisty. They live in a 5–8 tool stack that a
 | Tool / platform                      | Why it matters                                                                                                                                                                         | Integration target                                                                                                                       |
 | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | **Google Drive / Dropbox**           | 95% of agencies store venue source files here. Concierge onboarding today is "share the Drive folder" — import should be a one-click OAuth connect, not a manual download-then-upload. | One-click import of selected folder(s) → Shortlisty triggers extraction pipeline. File browser picker UI inside the app.                 |
-| **Google Workspace / Microsoft 365** | Client pitches are sent via Gmail or Outlook. Deal Room links are composed in email, Approve confirmations come back into email.                                                       | Send pitch link directly from app via connected Gmail/Outlook account. Inbound Approve email receipts auto-linked to Deal Room timeline. |
+| **Google Workspace / Microsoft 365** | Client pitches are sent via Gmail or Outlook. Sales Room links are composed in email, Approve confirmations come back into email.                                                       | Send salesroom link directly from app via connected Gmail/Outlook account. Inbound Approve email receipts auto-linked to Sales Room timeline. |
 
 ### Tier 2 — Ship in v1.1, before aggressive self-serve
 
 | Tool / platform   | Why it matters                                                                                                                                                                                                                   | Integration target                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **HoneyBook**     | Dominant CRM/proposal tool for solo wedding planners and small boutique agencies. Shortlisty must not feel like "yet another CRM" — it feeds pitch-ready venue selections back into HoneyBook proposals.                         | OAuth connect → **Pull**: read existing HoneyBook client briefs (headcount, dates, style tags, event type) → auto-populate pitch context and seed Shortlisty chat-search filters. **Push**: on Approve, write the approved venue snapshot back as (1) a HoneyBook proposal seed with venue contact, capacity, catering policy, and floor-plan assets pre-filled; (2) brief custom fields reflecting the client's Deal Room preferences.                                                                                                       |
+| **HoneyBook**     | Dominant CRM/proposal tool for solo wedding planners and small boutique agencies. Shortlisty must not feel like "yet another CRM" — it feeds ready to sales venue selections back into HoneyBook proposals.                         | OAuth connect → **Pull**: read existing HoneyBook client briefs (headcount, dates, style tags, event type) → auto-populate pitch context and seed Shortlisty chat-search filters. **Push**: on Approve, write the approved venue snapshot back as (1) a HoneyBook proposal seed with venue contact, capacity, catering policy, and floor-plan assets pre-filled; (2) brief custom fields reflecting the client's Sales Room preferences.                                                                                                       |
 | **Aisle Planner** | Wedding planner specific. Shares a user base with HoneyBook, but Aisle Planner has deeper wedding-specific workflow (timelines, seating, design boards, BEOs). Planners here live inside the design board and timeline features. | OAuth connect → **Pull**: pull Aisle Planner client brief questionnaire answers, guest count ranges, and wedding-style mood-board tags → seed context for Shortlisty search and pitch. **Push**: on Approve, write the approved venue as (1) proposal line-item seed in the Aisle Planner proposal builder; (2) timeline anchor milestone (venue date, curfew, guest cap, catering rules) in the timeline template system; (3) venue assets (floor plans, photos, PDFs) into the Aisle Planner design-board asset library to avoid re-upload. |
-| **Dubsado**       | Automation-heavy solopreneur CRM. Heavy user base among planners who want everything wired together. Dubsado's killer feature is the automated workflow chain.                                                                   | OAuth connect → **Pull**: Dubsado form and questionnaire answers → brief context in Shortlisty. **Push**: Deal Room Approve event automatically triggers Dubsado workflow stages: "Approve received" → advance pipeline, auto-fire contract template, kick off invoice, ping the planner. Client Deal Room preferences (format, catering rules, AV flags) → written to Dubsado project custom fields for downstream tasks.                                                                                                                    |
+| **Dubsado**       | Automation-heavy solopreneur CRM. Heavy user base among planners who want everything wired together. Dubsado's killer feature is the automated workflow chain.                                                                   | OAuth connect → **Pull**: Dubsado form and questionnaire answers → brief context in Shortlisty. **Push**: Sales Room Approve event automatically triggers Dubsado workflow stages: "Approve received" → advance pipeline, auto-fire contract template, kick off invoice, ping the planner. Client Sales Room preferences (format, catering rules, AV flags) → written to Dubsado project custom fields for downstream tasks.                                                                                                                    |
 
 ### Tier 3 — v1.2–v1.3, enterprise and volume segments
 
 | Tool / platform                  | Why it matters                                                                                                                                                                        | Integration target                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Asana / Monday.com / ClickUp** | Corporate event leads and larger agencies run multi-stakeholder projects here. Shortlisty's Deal Room activities should write back to the project rather than exist in a silo.        | Approve event → auto-complete the matching Asana/Monday task with a comment linking the Deal Room history snapshot. Client preferences captured in Shortlisty → written as subtasks or custom fields. Brief context (guests, date, style tags) pulled from Asana project description + custom fields → seed Shortlisty pitch context.                                                                                                                                                                                                                     |
+| **Asana / Monday.com / ClickUp** | Corporate event leads and larger agencies run multi-stakeholder projects here. Shortlisty's Sales Room activities should write back to the project rather than exist in a silo.        | Approve event → auto-complete the matching Asana/Monday task with a comment linking the Sales Room history snapshot. Client preferences captured in Shortlisty → written as subtasks or custom fields. Brief context (guests, date, style tags) pulled from Asana project description + custom fields → seed Shortlisty pitch context.                                                                                                                                                                                                                     |
 | **Planning Pod**                 | Mixed venue-corporate teams use Planning Pod for budgets, BEOs, and floor plans. Planning Pod has a venue module — Shortlisty complements it with a richer knowledge and pitch layer. | **Pull**: client questionnaires, event briefs, custom budget envelopes from Planning Pod → seed Shortlisty search context and pitch brief. **Push**: on Approve, sync approved venue + metadata as (1) a **BEO seed** in the Planning Pod BEO builder (capacity, catering policy, F&B rules, contact, AV defaults pre-filled); (2) budget line items reflecting venue fee and catering estimate; (3) bi-directional floor-plan asset sync so Planner updates to a PDF floor plan in Shortlisty show up in Planning Pod floor-plan layouts and vice versa. |
 | **Cvent Vendor Marketplace**     | Discovery complement. Planners find a new venue via Cvent → one-click import into Shortlisty personal catalog for extraction and permanent storage.                                   | Cvent vendor listing deep link → import venue's public materials (deck, floor plans, photos) into Shortlisty with a single bookmarklet or extension click.                                                                                                                                                                                                                                                                                                                                                                                                |
 | **Notion**                       | The default DIY knowledge base. Agencies who have invested in a Notion venue database want a gradual migration path, not a cold switch.                                               | One-way read of a Notion venue database into Shortlisty as a seed import. Optional two-way sync for text notes and tags after v2.0.                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| **Canva**                        | Planners today recreate custom pitch visuals in Canva for every brief. Shortlisty's output should be brand-equivalent so they don't feel the need.                                    | Export Deal Room venue card grid as a Canva-compatible template (PNG assets + metadata CSV) for the 10% of cases where they need bespoke design output Canva still does better.                                                                                                                                                                                                                                                                                                                                                                           |
+| **Canva**                        | Planners today recreate custom pitch visuals in Canva for every brief. Shortlisty's output should be brand-equivalent so they don't feel the need.                                    | Export Sales Room venue card grid as a Canva-compatible template (PNG assets + metadata CSV) for the 10% of cases where they need bespoke design output Canva still does better.                                                                                                                                                                                                                                                                                                                                                                           |
 
 ### How integrations reinforce the positioning
 

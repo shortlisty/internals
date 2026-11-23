@@ -46,7 +46,7 @@ Structure within the shared instance:
 
 Future split targets when they become relevant:
 
-- `pitch_db` — Deal Room, pitch boards, approval snapshots (Layer 2, DSR). Natural split point: when the DSR feature set is large enough to benefit from independent deployment and schema evolution.
+- `salesroom_db` — Sales Room, salesroom boards, approval snapshots (Layer 2, DSR). Natural split point: when the DSR feature set is large enough to benefit from independent deployment and schema evolution.
 - `catalog_db` — venue catalog tables separated from pitch tables. Only relevant when read/write patterns diverge significantly.
 
 ---
@@ -63,7 +63,7 @@ The `docintelligence-catalog-processing-worker` and `docintelligence-catalog-ser
 
 - `services.md` documents the shared database explicitly as a deliberate architectural choice, not an exception to a rule.
 - Table ownership rules (services.md § Table Ownership) remain the enforcement mechanism for logical isolation within the shared instance.
-- `pitch_db` and `catalog_db` splits are documented as named future targets in the milestones backlog, not as immediate concerns.
+- `salesroom_db` and `catalog_db` splits are documented as named future targets in the milestones backlog, not as immediate concerns.
 - Any new service added to the docintelligence product must explicitly decide whether to share this database or own a separate one, and record that decision here or in a new ADR.
 
 ---

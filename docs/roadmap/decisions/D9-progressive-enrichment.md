@@ -133,7 +133,7 @@ DIY stack: "Notion + Drive wins because it's zero friction to start. The user dr
 
 ### Product impact
 
-- Onboarding flow redefined: "drag 3 PDFs → see 3 beautiful cards in 15 seconds → wow moment → pitch board in under a minute" is now the north star for activation story.
+- Onboarding flow redefined: "drag 3 PDFs → see 3 beautiful cards in 15 seconds → wow moment → salesroom board in under a minute" is now the north star for activation story.
 - Data quality epic (E7) ships as suggestions patterns: UI/UX, not admin dashboard. The "data quality" screen is replaced by "data quality" is never a screen, it's a continuous in-context flow.
 - Pricing story changes: Master catalog becomes a silent superpower, not a visible feature. Users don't "go to the master venue; it finds them.
 - Sales narrative: "we don't ask you to clean your data. We make your data prettier, then we quietly make it better."

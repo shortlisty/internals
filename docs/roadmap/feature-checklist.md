@@ -90,8 +90,8 @@ Each line follows this exact format:
 
 - [ ] Planner can build a shortlist: add venues to a named saved list, remove venues, and reorder them · Epic: E8-export-sharing · Milestone: v0.4-export-collaboration · Priority: P1
 - [ ] Planner can export a shortlist to a branded static PDF proposal with cover header + per-venue cards · Epic: E8-export-sharing · Milestone: v0.4-export-collaboration · Priority: P1
-- [ ] Planner can generate a read-only pitch board link and send it to a client; the client opens it without signing up · Epic: E8-export-sharing · Milestone: v0.4-export-collaboration · Priority: P1
-- [ ] Client clicks "Approve" on a pitch board; the system writes an immutable approval snapshot with timestamp, approver identity, and the exact venue set frozen at moment of approval · Epic: E8-export-sharing · Milestone: v1.0-platform · Priority: P1
+- [ ] Planner can generate a read-only salesroom board link and send it to a client; the client opens it without signing up · Epic: E8-export-sharing · Milestone: v0.4-export-collaboration · Priority: P1
+- [ ] Client clicks "Approve" on a salesroom board; the system writes an immutable approval snapshot with timestamp, approver identity, and the exact venue set frozen at moment of approval · Epic: E8-export-sharing · Milestone: v1.0-platform · Priority: P1
 - [ ] Agency side can view the audit list of every approved snapshot (who approved, when, which shortlist) · Epic: E8-export-sharing · Milestone: v1.0-platform · Priority: P1
 
 ---
@@ -115,7 +115,7 @@ Each line follows this exact format:
 
 ### Group C — Digital Sales Room (Output Layer)
 
-- [ ] Client can leave per-venue or per-board comments on a pitch board (feedback visible to the agency) · Epic: E8-export-sharing · Milestone: v1.0-platform · Priority: P2
+- [ ] Client can leave per-venue or per-board comments on a salesroom board (feedback visible to the agency) · Epic: E8-export-sharing · Milestone: v1.0-platform · Priority: P2
 - [ ] Pitch board white-label branding: agency can upload their logo and pick header colours for exported PDFs and shared links · Epic: E8-export-sharing · Milestone: v1.0-platform · Priority: P2
 - [ ] Approval snapshot opens a dedicated audit-log page showing per-field state at moment of approval · Epic: E8-export-sharing · Milestone: v1.0-platform · Priority: P2
 
@@ -139,7 +139,7 @@ Each line follows this exact format:
 
 - [ ] Export venue shortlist to Google Sheets (one row per venue, one column per extracted field) · Epic: E9-integrations · Milestone: — (post-v1.0) · Priority: P3
 - [ ] CRM sync (HubSpot / Salesforce): push shortlist + client contact to a CRM deal record on board approval · Epic: E9-integrations · Milestone: — (post-v1.0) · Priority: P3
-- [ ] When a pitch board is approved, auto-attach a calendar booking link (Cal.com / Google Calendar) for the next call · Epic: E9-integrations · Milestone: — (post-v1.0) · Priority: P3
+- [ ] When a salesroom board is approved, auto-attach a calendar booking link (Cal.com / Google Calendar) for the next call · Epic: E9-integrations · Milestone: — (post-v1.0) · Priority: P3
 
 > The agency knowledge-base features (SOP library, event retrospectives, template library, vendor registry) previously listed here as P3 are now tracked as [ideas](ideas/README.md), not committed epics.
 

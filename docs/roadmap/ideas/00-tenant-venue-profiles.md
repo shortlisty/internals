@@ -11,7 +11,7 @@ Tenant venue profiles let an event planner create, edit, view, and delete the ve
 
 ## Why it matters
 
-The master venue is invisible to the planner. The value they feel is "I can add the venues I work with, keep their documents, and find them again." Without tenant venue profiles there is no catalog, no pitch board input, and no product. Plan enforcement at venue creation is what makes tiered pricing real — a Free tenant cannot silently exceed their venue cap.
+The master venue is invisible to the planner. The value they feel is "I can add the venues I work with, keep their documents, and find them again." Without tenant venue profiles there is no catalog, no salesroom board input, and no product. Plan enforcement at venue creation is what makes tiered pricing real — a Free tenant cannot silently exceed their venue cap.
 
 ## Where it could land
 

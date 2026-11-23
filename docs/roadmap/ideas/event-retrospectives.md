@@ -21,7 +21,7 @@ Senior managers want to capture experience while details are fresh. Planners sta
 
 ## In scope
 
-- Retrospective record linked to a closed Deal Room or manually created with a venue reference.
+- Retrospective record linked to a closed Sales Room or manually created with a venue reference.
 - Structured fields: event date, event type, outcome rating (1–5), what worked well (free text), what went wrong (free text), venue-specific notes, client feedback quote and rating, recommendations for future events.
 - Link retrospective to one or more venue records — notes surface on the linked venue's profile page under a "Past experience" tab, visible to the agency team only.
 - Filter and browse retrospectives by venue, event type, outcome rating, and date range.
@@ -32,16 +32,16 @@ Senior managers want to capture experience while details are fresh. Planners sta
 ## Out of scope
 
 - Client-facing retrospective view (retrospectives are internal; clients never see them).
-- Automated retrospective creation (a prompt may appear when a Deal Room is closed, but filling it in is always manual).
+- Automated retrospective creation (a prompt may appear when a Sales Room is closed, but filling it in is always manual).
 - AI summarisation of retrospectives (may be revisited post-v1.1).
 - Venue rating visible in the master venue catalog (tenant retrospectives are private to the tenant; no cross-tenant aggregation).
 - Integration with external survey tools (e.g. Typeform, SurveyMonkey).
 
 ## Open questions
 
-- [ ] When a Deal Room closes (approved snapshot), should the system automatically prompt the planner to create a retrospective? Needs UX decision — a prompt is low-friction; auto-creation of an empty record is higher friction.
+- [ ] When a Sales Room closes (approved snapshot), should the system automatically prompt the planner to create a retrospective? Needs UX decision — a prompt is low-friction; auto-creation of an empty record is higher friction.
 - [ ] Should venue-level "past experience" notes derived from retrospectives affect search ranking (surface venues with positive retrospectives higher)? Needs product decision before search layer is modified.
-- [x] Are retrospectives per-event or per-venue? Decision: per-event (one retrospective per Deal Room / event), linked to venue(s). A venue can have many retrospectives from different events.
+- [x] Are retrospectives per-event or per-venue? Decision: per-event (one retrospective per Sales Room / event), linked to venue(s). A venue can have many retrospectives from different events.
 
 ## Status
 

@@ -7,7 +7,7 @@
 
 ## Summary
 
-Event agencies work with the same trusted suppliers across dozens of events, yet that supplier knowledge lives in personal contacts, spreadsheets, and memory. The vendor registry gives the agency a shared, searchable list of preferred vendors — categorised by service type, annotated with performance notes from past events, and linked to the retrospectives where they appeared. When a planner assembles a new brief or Deal Room, the right vendor recommendation is one search away.
+Event agencies work with the same trusted suppliers across dozens of events, yet that supplier knowledge lives in personal contacts, spreadsheets, and memory. The vendor registry gives the agency a shared, searchable list of preferred vendors — categorised by service type, annotated with performance notes from past events, and linked to the retrospectives where they appeared. When a planner assembles a new brief or Sales Room, the right vendor recommendation is one search away.
 
 ## Why it matters
 
@@ -38,7 +38,7 @@ Agency owners want a shared, up-to-date supplier list with performance ratings. 
 
 ## Open questions
 
-- [ ] Should vendor records surface inside Deal Rooms as an optional "recommended suppliers" section visible to the client? This would cross the internal/external boundary — needs explicit product decision.
+- [ ] Should vendor records surface inside Sales Rooms as an optional "recommended suppliers" section visible to the client? This would cross the internal/external boundary — needs explicit product decision.
 - [x] Is vendor data scoped per tenant or shared at platform level? Decision: per tenant (private to each agency) for v1.1. Platform-level vendor catalog is post-v1.0 scope per D11.
 - [ ] Should the vendor-venue link be many-to-many (one vendor can be linked to many venues, one venue can have many vendors)? Assumption is yes — confirm before schema design.
 

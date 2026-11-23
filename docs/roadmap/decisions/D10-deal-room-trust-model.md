@@ -1,7 +1,7 @@
-# D10 — Deal Room Trust Model: Immutable History, Bilateral Control, and Confidence-as-Transparency
+# D10 — Sales Room Trust Model: Immutable History, Bilateral Control, and Confidence-as-Transparency
 
 > **Audience:** Engineers, architects, product.
-> **Purpose:** Document the decision that the Digital Sales Room (Deal Room) is not just a pretty link — it is a shared trust space with immutable event history, bilateral data control, provenance-tagged metadata, and transparent confidence scoring designed to build trust between planner and client.
+> **Purpose:** Document the decision that the Digital Sales Room (Sales Room) is not just a pretty link — it is a shared trust space with immutable event history, bilateral data control, provenance-tagged metadata, and transparent confidence scoring designed to build trust between planner and client.
 
 ---
 
@@ -11,7 +11,7 @@ A planner sends a pitch today via one of three paths: (1) a Google Drive folder 
 
 When a dispute surfaces three weeks later ("I thought catering was included" / "you said the rooftop was available on Friday the 13th"), neither side has a provable record. The planner is exposed. The client resents them. The relationship erodes.
 
-The naive view of the Digital Sales Room is "a prettier link than email." The correct view: the Deal Room is a single shared space that replaces email threads, Drive folders, Canva decks, and WhatsApp chats with one version of events, visible to both sides, with a history that nobody can rewrite. This document defines the trust model — the architectural and product principles that make the Deal Room a credible source of truth for both parties, not a fancy document viewer.
+The naive view of the Digital Sales Room is "a prettier link than email." The correct view: the Sales Room is a single shared space that replaces email threads, Drive folders, Canva decks, and WhatsApp chats with one version of events, visible to both sides, with a history that nobody can rewrite. This document defines the trust model — the architectural and product principles that make the Sales Room a credible source of truth for both parties, not a fancy document viewer.
 
 ## Options considered
 
@@ -31,13 +31,13 @@ Cons:
 - No bilateral control. Client is a passive viewer, not a collaborator. Their preferences (I like venue B, I need AV included) are captured in comments or off-platform, not as structured signals.
 - No confidence scoring. The page looks polished whether the underlying data is unverified user data, master-venue enriched, or manually confirmed. The client cannot tell the difference.
 
-### Option B — Deal Room as shared trust space (chosen)
+### Option B — Sales Room as shared trust space (chosen)
 
-The Deal Room is a structured collaboration space. Every element carries provenance, every action is written to an append-only log, both sides have bounded control over their own contributions, and the system surfaces data quality as a transparent feature rather than hiding it.
+The Sales Room is a structured collaboration space. Every element carries provenance, every action is written to an append-only log, both sides have bounded control over their own contributions, and the system surfaces data quality as a transparent feature rather than hiding it.
 
 **Six architectural pillars:**
 
-1. **Append-only event log per Deal Room.** Every significant action (venue added/removed, metadata updated, comment posted, preference saved, Approve clicked) is written to an immutable table. No row updates. No deletes. "Edit" is a new entry with a pointer to the previous version.
+1. **Append-only event log per Sales Room.** Every significant action (venue added/removed, metadata updated, comment posted, preference saved, Approve clicked) is written to an immutable table. No row updates. No deletes. "Edit" is a new entry with a pointer to the previous version.
 2. **Bilateral bounded control.** Planner controls venue selection, file visibility, internal-vs-client field scoping, and pitch branding. Client controls preferences, venue rankings, comments, and the final Approve action. Neither side can mutate the other's contributions.
 3. **Provenance-tagged pitch metadata.** Every field the client sees carries the same provenance badge the planner sees in the catalog: "From agency's files" / "Enriched by Shortlisty" / "Confirmed by venue [date]". Provenance is not hidden behind an admin view.
 4. **Transparent confidence scoring.** Each venue card shows a softly-styled completeness/confidence indicator: "Basic data — upload a venue deck for full details" / "Verified from agency documents + master venue" / "Confirmed with venue July 2026". Three tiers only, no percentages.
@@ -59,7 +59,7 @@ Cons:
 
 ### Option C — Full legal portal: e-signature, document versioning, audit trail export to PDF
 
-Go further than B and turn the Deal Room into a legal artifact. Add DocuSign-style e-signature, PDF export of the full audit trail, admin lock on history, ISO 27001 badge everywhere.
+Go further than B and turn the Sales Room into a legal artifact. Add DocuSign-style e-signature, PDF export of the full audit trail, admin lock on history, ISO 27001 badge everywhere.
 
 Pros:
 
@@ -74,9 +74,9 @@ Cons:
 
 ## Decision
 
-**We ship Option B — Deal Room as shared trust space. Option C elements (e-signature, PDF audit export) are deferred to post-v1.0.**
+**We ship Option B — Sales Room as shared trust space. Option C elements (e-signature, PDF audit export) are deferred to post-v1.0.**
 
-The pitch link is not a document. It is a relationship. The architectural product pillars above are mandatory from v0.4 (first DSR milestone) onward — not nice-to-haves to add later.
+The salesroom link is not a document. It is a relationship. The architectural product pillars above are mandatory from v0.4 (first DSR milestone) onward — not nice-to-haves to add later.
 
 ### Concrete requirements for the first implementation
 
@@ -157,16 +157,16 @@ The target user (solo planner, 2-8 person agency) has no legal team, no procurem
 
 ### Engineering impact
 
-- Event-sourcing style append-only log for the Deal Room domain. Materialized views for current pitch state (current venue list, current client preferences).
+- Event-sourcing style append-only log for the Sales Room domain. Materialized views for current pitch state (current venue list, current client preferences).
 - Per-field permission model across the pitch: planner-scope vs client-scope per metadata key.
 - Provenance data must be carried through from catalog ingestion all the way to pitch rendering. No provenance stripping at the pitch export boundary.
 - Confidence tier calculation is a shared function between PVC (per venue) and DSR (per pitch — aggregated across venues in the room).
 
 ### Product impact
 
-- E8 (Export and sharing) is now substantially redefined. It is not an "export" feature. It is a Deal Room feature. The epic scope and user stories need updating.
+- E8 (Export and sharing) is now substantially redefined. It is not an "export" feature. It is a Sales Room feature. The epic scope and user stories need updating.
 - Sales pitch: "When you click Approve, that's not the end of a process. It's the last line in a story both sides wrote together, and both sides can read."
-- Objection handling for "my clients will just email me anyway": the Deal Room means their email preferences get captured as structured, searchable, reusable data in their catalog. Next time that client briefs them, the planner already knows their format preferences and venue biases.
+- Objection handling for "my clients will just email me anyway": the Sales Room means their email preferences get captured as structured, searchable, reusable data in their catalog. Next time that client briefs them, the planner already knows their format preferences and venue biases.
 
 ### UX impact
 
@@ -179,4 +179,4 @@ Accepted.
 
 ---
 
-**Docs:** [Pitch Mechanics](../../business/digital-sales-room-for-events/pitch-mechanics.md) · [Product Structure](../../business/digital-sales-room-for-events/product.md) · [Architecture](../../platform/README.md) · [Export & Sharing Epic](../epics/E8-export-sharing.md) · [Feature Checklist](../feature-checklist.md)
+**Docs:** [Pitch Mechanics](../../business/digital-sales-room-for-events/salesroom-mechanics.md) · [Product Structure](../../business/digital-sales-room-for-events/product.md) · [Architecture](../../platform/README.md) · [Export & Sharing Epic](../epics/E8-export-sharing.md) · [Feature Checklist](../feature-checklist.md)

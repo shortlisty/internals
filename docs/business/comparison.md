@@ -178,7 +178,7 @@ A distinct cluster that deals with floor plan geometry, spatial extraction, or i
 | AI extraction from agency's own docs          |           ✅            |       ⛔        |          ⛔          |                         ⛔                         |         ⛔         |
 | Structured venue catalog (search + filter)    |           ✅            |       ⛔        |          ⛔          |                         ⛔                         | Partial (Airtable) |
 | Event-specific filtering of venue data        |           ✅            |       ⛔        |          ⛔          |                         ⛔                         |         ⛔         |
-| Client-facing interactive pitch (micro-site)  |           ✅            |       ✅        |          ⛔          |                      Partial                       |         ⛔         |
+| Client-facing interactive salesroom (micro-site)  |           ✅            |       ✅        |          ⛔          |                      Partial                       |         ⛔         |
 | No client login required                      |           ✅            |       ✅        |          —           |                         ⛔                         |         ✅         |
 | Two-sided comments and collaboration          |           ✅            |     Partial     |          ⛔          |                      Partial                       |  Partial (email)   |
 | Floor plan / photo preview in pitch           |           ✅            |     Partial     |          ⛔          |                         ⛔                         |         ⛔         |
@@ -221,7 +221,7 @@ Four things that would require a competitor to build from scratch:
 
 **1. The venue knowledge layer.** Qwilr could add a "venue database" feature tomorrow — but it would still be manual entry, not extracted from the agency's existing files. The extraction pipeline (Tika + GPT-4o + confidence scores + human verification) is months of work, not a feature flag.
 
-**2. Event-specific pitch rendering.** The pitch board doesn't show all metadata for every venue — it filters and ranks by what matters for _this_ brief. That requires a structured catalog with per-field data, not a PDF upload.
+**2. Event-specific pitch rendering.** The salesroom board doesn't show all metadata for every venue — it filters and ranks by what matters for _this_ brief. That requires a structured catalog with per-field data, not a PDF upload.
 
 **3. The approval snapshot with provenance.** The snapshot isn't just "client clicked approve" — it records the exact metadata version, source citations, and configuration at the moment of approval. Rebuilding this on top of a general DSR tool would require the entire catalog layer anyway.
 
