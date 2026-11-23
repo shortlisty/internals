@@ -15,23 +15,25 @@ Assembling that into something the client can review takes hours. What gets sent
 
 ## What Shortlisty does
 
-Shortlisty combines robust venue data management with a client-facing presentation layer — replacing the separate shared drives, CRMs, and pitch tools agencies currently stitch together.
+Shortlisty is one shared workspace for two sides: the event planner and the client. Both work in the same place, on the same shortlist, from the first brief to the final sign-off.
 
-The agency builds a private venue library — uploading PDFs, floor plans, photos, and spec sheets. Shortlisty reads them and extracts the details that matter: capacity in every configuration, catering policy, AV specs, restrictions, contacts, pricing indicators. The library becomes structured and searchable.
+The planner side holds the venue intelligence. The agency uploads PDFs, floor plans, photos, and spec sheets. Shortlisty reads them and extracts the details that matter: capacity in every configuration, catering policy, AV specs, restrictions, contacts, pricing indicators. What used to sit in scattered files becomes a structured, searchable knowledge base the whole team can use.
 
-When a client brief comes in, the planner picks venues from the library and generates an interactive salesroom board — a private web page the client opens on any device. The client browses the options, asks questions, adjusts the spec, and approves. When they click Approve, the system locks a timestamped snapshot: an immutable record of exactly what was agreed.
+The client side is where that intelligence becomes an easy-to-manage Digital Sales Room. When a brief comes in, the planner picks venues from the library and generates a private web page the client opens on any device. The client browses the options, asks questions in context, adjusts the spec, and approves. When they click Approve, the system locks a timestamped snapshot: an immutable record of exactly what was agreed.
 
-The brief arrives. The pitch goes out in minutes. The client approves the same day.
+The planner's knowledge is the engine. The salesroom is the result. The brief arrives, the pitch goes out in minutes, and the client approves the same day.
+
+The category is the digital sales room, the same idea behind Trumpet, Dock.us, and Aligned Sales Room. Those tools are built for B2B sales teams. Shortlisty builds it for event professionals and their clients, on top of a venue knowledge base no general sales-room tool has.
 
 ---
 
 ## Two layers
 
-**Personal Venue Catalog** — the agency's private library. Documents go in, structured venue profiles come out. Searchable by capacity, catering policy, location, amenities. The data layer.
+**Personal Venue Catalog** — the agency's private library and the data layer. Documents go in, structured venue profiles come out. Searchable by capacity, catering policy, location, amenities. This is the planner's venue knowledge, made structured and powerful.
 
-**Digital Sales Room** — the client-facing salesroom board. Select venues, share a link, get sign-off. The output layer.
+**Digital Sales Room** — the client-facing salesroom board and the output layer. Select venues, share a link, get sign-off. This is the same knowledge, made easy to manage and act on for both sides.
 
-Neither works without the other. The catalog feeds the pitch. The pitch generates the approval.
+Neither works without the other. The catalog feeds the salesroom. The salesroom produces the approval. One is the intelligence; the other is what the intelligence becomes.
 
 ---
 

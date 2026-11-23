@@ -4,7 +4,7 @@
 
 **Venue files in. Client sign-off out.**
 
-A collaborative workspace for event agencies: scattered venue documents become a structured private library, and that library becomes an interactive client pitch that ends with a timestamped, approved specification.
+A two-sided workspace for event agencies and their clients: scattered venue documents become a structured private library, and that library becomes an interactive Digital Sales Room where both sides review, discuss, and agree on a timestamped, approved specification.
 
 <sub>Built on the iQ Key Value open-source foundation · Proprietary and confidential · © 2026 iQ Key Value</sub>
 
@@ -32,12 +32,12 @@ A collaborative workspace for event agencies: scattered venue documents become a
 
 ## Two layers
 
-Two products that only work together. The catalog feeds the pitch; the pitch produces the approval.
+Two layers that only work together, and two sides that work in them. The catalog is the planner's venue intelligence. The salesroom is that intelligence turned into an easy-to-manage space the client can act on. The catalog feeds the salesroom; the salesroom produces the approval.
 
-| Layer                      | What it is                                                                                 | Documented in                                                               |
-| -------------------------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
-| **Personal Venue Catalog** | The agency's private venue library. Documents in, structured profiles out. The data layer. | [Product Structure](docs/business/personal-venue-catalog/product.md)        |
-| **Digital Sales Room**     | The client-facing salesroom board that ends in approval. The output layer.                     | [Product Structure](docs/business/digital-sales-room-for-events/product.md) |
+| Layer                      | What it is                                                                                                               | Documented in                                                               |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
+| **Personal Venue Catalog** | The planner's venue intelligence: a private, searchable library built from their own documents. The data layer.          | [Product Structure](docs/business/personal-venue-catalog/product.md)        |
+| **Digital Sales Room**     | That intelligence as an easy-to-manage salesroom board, shared with the client and ending in approval. The output layer. | [Product Structure](docs/business/digital-sales-room-for-events/product.md) |
 
 ## Documentation index
 
@@ -52,13 +52,13 @@ Two products that only work together. The catalog feeds the pitch; the pitch pro
 
 ### Digital Sales Room for Events — the output layer
 
-| Document                                                                          | Audience       | What it covers                                               |
-| --------------------------------------------------------------------------------- | -------------- | ------------------------------------------------------------ |
-| [Overview](docs/business/digital-sales-room-for-events/README.md)                 | Founders, team | DSR concept, relationship to the catalog layer               |
-| [Product Structure](docs/business/digital-sales-room-for-events/product.md)       | Founders, team | Two-layer architecture, capability pillars, UX concept       |
-| [Business Proposal](docs/business/digital-sales-room-for-events/proposal.md)      | Founders, team | ICP, pricing, monetisation, go-to-market, risks              |
+| Document                                                                              | Audience       | What it covers                                               |
+| ------------------------------------------------------------------------------------- | -------------- | ------------------------------------------------------------ |
+| [Overview](docs/business/digital-sales-room-for-events/README.md)                     | Founders, team | DSR concept, relationship to the catalog layer               |
+| [Product Structure](docs/business/digital-sales-room-for-events/product.md)           | Founders, team | Two-layer architecture, capability pillars, UX concept       |
+| [Business Proposal](docs/business/digital-sales-room-for-events/proposal.md)          | Founders, team | ICP, pricing, monetisation, go-to-market, risks              |
 | [Pitch Mechanics](docs/business/digital-sales-room-for-events/salesroom-mechanics.md) | Founders, team | Micro-site structure, collaboration layer, approval snapshot |
-| [Cold Start Strategy](docs/business/digital-sales-room-for-events/cold-start.md)  | Founders, team | Seed catalog, concierge onboarding, city expansion           |
+| [Cold Start Strategy](docs/business/digital-sales-room-for-events/cold-start.md)      | Founders, team | Seed catalog, concierge onboarding, city expansion           |
 
 ### Personal Venue Catalog — the data layer
 
