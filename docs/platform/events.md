@@ -96,18 +96,18 @@ A rejected delivery is not requeued immediately, so a poison message cannot loop
 
 The following routing keys, queues, and consumers appear in earlier design drafts but have no code:
 
-| Designed surface                                                                                                  | Purpose in the draft                                       |
-| ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `venue.created`, `venue.updated`, `venue.stage_changed`                                                           | Venue lifecycle and `profile_stage` recalculation          |
-| `asset.uploaded`, `asset.deleted`                                                                                 | Asset lifecycle (the real key is `venue.asset.uploaded`)   |
-| `proposal.shared`, `proposal.approved`, `proposal.client_activity`                                                | Sales room board sharing, approval, and client activity — published by `docintelligence-salesroom-service` |
+| Designed surface                                                                                                  | Purpose in the draft                                                                                           |
+| ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `venue.created`, `venue.updated`, `venue.stage_changed`                                                           | Venue lifecycle and `profile_stage` recalculation                                                              |
+| `asset.uploaded`, `asset.deleted`                                                                                 | Asset lifecycle (the real key is `venue.asset.uploaded`)                                                       |
+| `proposal.shared`, `proposal.approved`, `proposal.client_activity`                                                | Sales room board sharing, approval, and client activity — published by `docintelligence-salesroom-service`     |
 | `docintelligence.salesroom.tenant.provisioning` (+ `.dlq`)                                                        | Sales room tenant provisioning on `tenant.created` / `tenant.updated` (mirrors the catalog provisioning queue) |
-| `extraction.started`, `extraction.completed`, `extraction.failed`                                                 | Extraction job progress and failure                        |
-| `docintelligence.extraction.priority`, `docintelligence.extraction.standard`                                      | Plan-tiered priority vs. standard extraction queues        |
-| `docintelligence.metadata.aggregation`, `.0`–`.15`, `docintelligence.extraction.dlq`                              | Per-venue metadata aggregation and its hash-slot scale-out |
-| `admin.master-venue.import.*`                                                                                     | Scraper dry-run / apply events                             |
-| `MetadataAggregationConsumer`, `AssetExtractionConsumer`, `MetadataAggregationConsumer` listener container tuning | Aggregation and extraction consumers                       |
-| Wildcard `venue.#`, `asset.#`, `extraction.#`, `proposal.#` binding                                               | Passive audit capture by `foundation-audit-service`        |
+| `extraction.started`, `extraction.completed`, `extraction.failed`                                                 | Extraction job progress and failure                                                                            |
+| `docintelligence.extraction.priority`, `docintelligence.extraction.standard`                                      | Plan-tiered priority vs. standard extraction queues                                                            |
+| `docintelligence.metadata.aggregation`, `.0`–`.15`, `docintelligence.extraction.dlq`                              | Per-venue metadata aggregation and its hash-slot scale-out                                                     |
+| `admin.master-venue.import.*`                                                                                     | Scraper dry-run / apply events                                                                                 |
+| `MetadataAggregationConsumer`, `AssetExtractionConsumer`, `MetadataAggregationConsumer` listener container tuning | Aggregation and extraction consumers                                                                           |
+| Wildcard `venue.#`, `asset.#`, `extraction.#`, `proposal.#` binding                                               | Passive audit capture by `foundation-audit-service`                                                            |
 
 None of these queues, keys, or consumers exist in the source. Extraction progress is tracked by the asset's own status column, not by events.
 
@@ -119,19 +119,19 @@ None of these queues, keys, or consumers exist in the source. Extraction progres
 
 The intended mapping, if plan enforcement is built:
 
-| Feature code             | Free | Pro | Enterprise | Intended enforcement point                                |
-| ------------------------ | ---- | --- | ---------- | --------------------------------------------------------- |
-| `max_venues`             | 10   | 500 | unlimited  | `docintelligence-catalog-service`: before create          |
-| `max_assets_per_venue`   | 20   | 100 | unlimited  | `docintelligence-catalog-service`: before upload          |
-| `max_proposals`          | 3    | 50  | unlimited  | `docintelligence-salesroom-service`: before board create  |
-| `basic_extraction`       | ✅   | ✅  | ✅         | AI processing: PDF text only                              |
-| `advanced_extraction`    | ⛔   | ✅  | ✅         | AI processing: all asset types                            |
-| `video_support`          | ⛔   | ✅  | ✅         | `docintelligence-catalog-service`: reject VIDEO upload    |
-| `cad_support`            | ⛔   | ✅  | ✅         | `docintelligence-catalog-service`: reject DWG/DXF upload  |
-| `semantic_search`        | ⛔   | ✅  | ✅         | `docintelligence-catalog-service`: search endpoint        |
-| `priority_ai_processing` | ⛔   | ⛔  | ✅         | RabbitMQ: route to priority queue                         |
-| `api_access`             | ⛔   | ✅  | ✅         | gateway: API key route                                    |
-| `white_label`            | ⛔   | ⛔  | ✅         | `foundation-ui-app`: branding config                      |
+| Feature code             | Free | Pro | Enterprise | Intended enforcement point                               |
+| ------------------------ | ---- | --- | ---------- | -------------------------------------------------------- |
+| `max_venues`             | 10   | 500 | unlimited  | `docintelligence-catalog-service`: before create         |
+| `max_assets_per_venue`   | 20   | 100 | unlimited  | `docintelligence-catalog-service`: before upload         |
+| `max_proposals`          | 3    | 50  | unlimited  | `docintelligence-salesroom-service`: before board create |
+| `basic_extraction`       | ✅   | ✅  | ✅         | AI processing: PDF text only                             |
+| `advanced_extraction`    | ⛔   | ✅  | ✅         | AI processing: all asset types                           |
+| `video_support`          | ⛔   | ✅  | ✅         | `docintelligence-catalog-service`: reject VIDEO upload   |
+| `cad_support`            | ⛔   | ✅  | ✅         | `docintelligence-catalog-service`: reject DWG/DXF upload |
+| `semantic_search`        | ⛔   | ✅  | ✅         | `docintelligence-catalog-service`: search endpoint       |
+| `priority_ai_processing` | ⛔   | ⛔  | ✅         | RabbitMQ: route to priority queue                        |
+| `api_access`             | ⛔   | ✅  | ✅         | gateway: API key route                                   |
+| `white_label`            | ⛔   | ⛔  | ✅         | `foundation-ui-app`: branding config                     |
 
 What exists today, and nothing more:
 
