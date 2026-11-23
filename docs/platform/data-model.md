@@ -269,6 +269,88 @@ Venues are assigned to groups via a join table `venue_group_members(venue_id, gr
 
 ---
 
+#### `salesroom/` — Digital Sales Room (layer 2)
+
+Designed, not implemented. Owned by `docintelligence-salesroom-service`, which shares the docintelligence PostgreSQL instance and defines these tables inside the same `t_{tenantKey}` schema through its own Liquibase tenant changelog (see [D17](../roadmap/decisions/D17-salesroom-service.md)). No DB-level foreign key runs from any of these tables to `venues`; a board references a venue by an application-level id.
+
+**Aggregate root: `SalesroomBoard`**
+
+| Field          | Type         | Notes                                                                                          |
+| -------------- | ------------ | ---------------------------------------------------------------------------------------------- |
+| `id`           | UUID         | PK                                                                                              |
+| `slug`         | varchar(120) | Public URL segment; unique per tenant.                                                          |
+| `share_token`  | varchar(64)  | Unguessable token that resolves the public micro-site. Unique per tenant.                       |
+| `title`        | varchar(255) | Event name or working title.                                                                    |
+| `event_context`| jsonb        | Date range, guest count, format, city, key requirements.                                        |
+| `branding`     | jsonb        | Agency name, logo object key, colours — snapshotted at publish.                                 |
+| `status`       | varchar(20)  | `DRAFT`, `SHARED`, `APPROVED`, `ARCHIVED`. Default `DRAFT`.                                     |
+| `created_by`   | UUID         | IAM user id of the planner.                                                                     |
+| `published_at` | timestamp    | Nullable. Set when the board first becomes shareable.                                           |
+| `created_at`   | timestamp    |                                                                                                 |
+| `updated_at`   | timestamp    |                                                                                                 |
+
+**`salesroom_board_venues`** — the venues on a board, in order.
+
+| Field                | Type      | Notes                                                                                                                    |
+| -------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `id`                 | UUID      | PK                                                                                                                       |
+| `board_id`           | UUID      | FK → `salesroom_boards` (cascade).                                                                                       |
+| `venue_id`           | UUID      | Application-level reference to `venues.id`. No DB FK.                                                                    |
+| `position`           | int       | Card order on the board. Default 0.                                                                                      |
+| `planner_annotation` | text      | Nullable. Planner note shown to the client on this card.                                                                 |
+| `snapshot`           | jsonb     | Frozen venue presentation captured at publish, so the client board does not change under the client.                     |
+| `created_at`         | timestamp |                                                                                                                          |
+
+**`salesroom_comments`** — two-sided comments.
+
+| Field            | Type         | Notes                                                                                     |
+| ---------------- | ------------ | ----------------------------------------------------------------------------------------- |
+| `id`             | UUID         | PK                                                                                        |
+| `board_id`       | UUID         | FK → `salesroom_boards` (cascade).                                                        |
+| `board_venue_id` | UUID         | Nullable. FK → `salesroom_board_venues`. `NULL` marks a board-level comment.              |
+| `author_side`    | varchar(16)  | `PLANNER` or `CLIENT`.                                                                    |
+| `author_id`      | UUID         | Nullable. IAM user id for a planner; `NULL` for an anonymous client.                      |
+| `author_name`    | varchar(255) | Nullable. Display name supplied by an anonymous client.                                   |
+| `body`           | text         |                                                                                           |
+| `created_at`     | timestamp    |                                                                                           |
+
+**`salesroom_markers`** — client preference markers per venue card.
+
+| Field             | Type         | Notes                                                                                  |
+| ----------------- | ------------ | -------------------------------------------------------------------------------------- |
+| `id`              | UUID         | PK                                                                                     |
+| `board_id`        | UUID         | FK → `salesroom_boards` (cascade).                                                     |
+| `board_venue_id`  | UUID         | FK → `salesroom_board_venues`.                                                         |
+| `marker`          | varchar(20)  | `FAVOURITE`, `MAYBE`, `REJECTED`.                                                      |
+| `client_identity` | varchar(120) | Stable per-client key for the board (issuer of the anonymous client session).          |
+| `created_at`      | timestamp    |                                                                                        |
+
+**`salesroom_activity`** — the board activity feed.
+
+| Field         | Type        | Notes                                                                                  |
+| ------------- | ----------- | -------------------------------------------------------------------------------------- |
+| `id`          | UUID        | PK                                                                                     |
+| `board_id`    | UUID        | FK → `salesroom_boards` (cascade).                                                     |
+| `event_type`  | varchar(40) | `BOARD_SHARED`, `COMMENT_ADDED`, `VENUE_MARKED`, `APPROVED`, …                         |
+| `actor_side`  | varchar(16) | `PLANNER` or `CLIENT`.                                                                 |
+| `actor_id`    | UUID        | Nullable.                                                                              |
+| `payload`     | jsonb       | Event-specific detail.                                                                 |
+| `occurred_at` | timestamp   |                                                                                        |
+
+**`salesroom_approvals`** — the immutable approval snapshot.
+
+| Field             | Type         | Notes                                                                                              |
+| ----------------- | ------------ | -------------------------------------------------------------------------------------------------- |
+| `id`              | UUID         | PK                                                                                                 |
+| `board_id`        | UUID         | FK → `salesroom_boards`.                                                                           |
+| `snapshot`        | jsonb        | Full board state at approval, including venue cards with their source citations.                    |
+| `content_hash`    | varchar(64)  | Hash of `snapshot`, so any later edit is detectable.                                                |
+| `approved_by_name`| varchar(255) | Client signer name.                                                                                 |
+| `approved_by_email`| varchar(255)| Nullable.                                                                                           |
+| `approved_at`     | timestamp    |                                                                                                     |
+
+---
+
 #### Implemented tenant tables
 
 Beyond `venues` and `venue_assets`, the `t_{tenantKey}` schema holds four tables the sections above do not model.
@@ -552,7 +634,7 @@ The migrator records the pre-migration version of every document it sees via Mic
 
 ## 10. Database schema
 
-Migrations live in `docintelligence-catalog-service` under `src/main/resources/db/changelog/`. That service is the only one that runs Liquibase, on startup (same pattern as IAM). It owns two changelogs: `system/` for the platform-owned `public` schema, and `tenant/` for each `t_{tenantKey}` schema.
+Migrations live in the service that owns the table. `docintelligence-catalog-service` carries its changelogs under `src/main/resources/db/changelog/` and runs Liquibase on startup (same pattern as IAM). It owns two changelogs: `system/` for the platform-owned `public` schema, and `tenant/` for each `t_{tenantKey}` schema. `docintelligence-salesroom-service` runs its own Liquibase on startup and owns a separate `tenant/` changelog for the salesroom tables in the same `t_{tenantKey}` schema; it has no `system/` changelog (see [D17](../roadmap/decisions/D17-salesroom-service.md)).
 
 ### Naming and format conventions
 
@@ -598,6 +680,8 @@ db/changelog/tenant/                                 ← t_{tenantKey} schema, p
 ```
 
 The `TenantLiquibaseRunner` from `foundation-tenancy` sets the `search_path` to `t_{tenantKey}` before running the tenant changelog, which is why the tenant statements use unqualified table names. The system changelog runs against `public`. The `master_venue`, `master_venue_alias`, `master_venue_external`, `master_venue_asset`, and `shedlock` tables are created in `public` once, not per-tenant.
+
+The files above are the catalog service's changelogs. The `salesroom_*` tables are defined by `docintelligence-salesroom-service`'s own `tenant/` changelog, which lives in that service's repository and is not listed here.
 
 ### Changeset structure example — `venues` table
 
@@ -818,6 +902,14 @@ This example shows the pgvector pattern: a nullable `venue_id` (a document exist
 | `venue_chat_sessions` | `id` UUID PK, `user_id` UUID, `title` VARCHAR(255), `model` VARCHAR(128), `created_at`/`updated_at` TIMESTAMP                                                                                                                                                                                                                                                             | `docintelligence-catalog-service` (`venueask` slice)                                |
 | `venue_chat_messages` | `id` UUID PK, `session_id` UUID, `role` VARCHAR(32), `content` TEXT, `sources` JSONB, `created_at` TIMESTAMP                                                                                                                                                                                                                                                              | `docintelligence-catalog-service` (`venueask` slice)                                |
 | `venue_smart_notes`   | `id` UUID PK, `venue_id` UUID, `title` VARCHAR(500), `content` TEXT, `color` VARCHAR(50), `tags` TEXT[], `author_id` UUID, `linked_asset_id` UUID, `sort_order` INTEGER, `pinned` BOOLEAN, timestamps                                                                                                                                                                     | `docintelligence-catalog-service`                                                   |
+| `salesroom_boards`    | `id` UUID PK, `slug` VARCHAR(120) UNIQUE, `share_token` VARCHAR(64) UNIQUE, `title` VARCHAR(255), `event_context` JSONB, `branding` JSONB, `status` VARCHAR(20), `created_by` UUID, `published_at` TIMESTAMP, `created_at`/`updated_at` TIMESTAMP                                                                                                                          | `docintelligence-salesroom-service`                                                 |
+| `salesroom_board_venues` | `id` UUID PK, `board_id` UUID FK (cascade), `venue_id` UUID (app-level, no DB FK), `position` INT, `planner_annotation` TEXT, `snapshot` JSONB, `created_at` TIMESTAMP                                                                                                                                                                                                 | `docintelligence-salesroom-service`                                                 |
+| `salesroom_comments`  | `id` UUID PK, `board_id` UUID FK (cascade), `board_venue_id` UUID FK nullable, `author_side` VARCHAR(16), `author_id` UUID nullable, `author_name` VARCHAR(255), `body` TEXT, `created_at` TIMESTAMP                                                                                                                                                                      | `docintelligence-salesroom-service`                                                 |
+| `salesroom_markers`   | `id` UUID PK, `board_id` UUID FK (cascade), `board_venue_id` UUID FK, `marker` VARCHAR(20), `client_identity` VARCHAR(120), `created_at` TIMESTAMP                                                                                                                                                                                                                       | `docintelligence-salesroom-service`                                                 |
+| `salesroom_activity`  | `id` UUID PK, `board_id` UUID FK (cascade), `event_type` VARCHAR(40), `actor_side` VARCHAR(16), `actor_id` UUID, `payload` JSONB, `occurred_at` TIMESTAMP                                                                                                                                                                                                                 | `docintelligence-salesroom-service`                                                 |
+| `salesroom_approvals` | `id` UUID PK, `board_id` UUID FK, `snapshot` JSONB, `content_hash` VARCHAR(64), `approved_by_name` VARCHAR(255), `approved_by_email` VARCHAR(255), `approved_at` TIMESTAMP                                                                                                                                                                                               | `docintelligence-salesroom-service`                                                 |
+
+The `salesroom_*` tables are designed, not implemented. They are listed here so the tenant schema has one inventory across both DDL owners (see [D17](../roadmap/decisions/D17-salesroom-service.md)).
 
 ### Index strategy
 
@@ -840,6 +932,16 @@ This example shows the pgvector pattern: a nullable `venue_id` (a document exist
 | `venue_smart_notes`     | `idx_vsn_author_id`                   | btree | `author_id`                               | Notes by author                                        |
 | `venue_smart_notes`     | `idx_vsn_venue_id_pinned`             | btree | `venue_id` WHERE `pinned = true`          | Partial index for pinned-note badge counts             |
 | `venue_smart_notes`     | `idx_vsn_tags_gin`                    | GIN   | `tags`                                    | Array containment (`@>`) on tags                       |
+| `salesroom_boards`      | `uq_salesroom_boards_slug`            | btree | `slug` (UNIQUE)                           | Public slug resolution                                 |
+| `salesroom_boards`      | `uq_salesroom_boards_share_token`     | btree | `share_token` (UNIQUE)                    | Share-token resolution for the public board            |
+| `salesroom_boards`      | `idx_salesroom_boards_status`         | btree | `status`                                  | Planner board list filter                              |
+| `salesroom_board_venues`| `idx_sbv_board_id`                    | btree | `board_id`                                | Load the cards of one board                            |
+| `salesroom_board_venues`| `idx_sbv_venue_id`                    | btree | `venue_id`                                | Find the boards a venue appears on                     |
+| `salesroom_comments`    | `idx_salesroom_comments_board_id`     | btree | `board_id`                                | Load the comments of one board                         |
+| `salesroom_comments`    | `idx_salesroom_comments_board_venue`  | btree | `board_venue_id`                          | Load the comments of one card                          |
+| `salesroom_markers`     | `idx_salesroom_markers_board_id`      | btree | `board_id`                                | Load the markers of one board                          |
+| `salesroom_activity`    | `idx_salesroom_activity_board_id`     | btree | `board_id, occurred_at`                   | Order the activity feed of one board                   |
+| `salesroom_approvals`   | `idx_salesroom_approvals_board_id`    | btree | `board_id`                                | Load the approvals of one board                        |
 | `master_venue`          | `idx_master_venue_city`               | btree | `city`                                    | City filter                                            |
 | `master_venue`          | `idx_master_venue_name_lower`         | btree | `LOWER(name)`                             | Case-insensitive name lookup                           |
 | `master_venue`          | `idx_master_venue_embedding_hnsw`     | HNSW  | `embedding vector_cosine_ops`             | Semantic search (m=16, ef_construction=64)             |
@@ -851,6 +953,8 @@ This example shows the pgvector pattern: a nullable `venue_id` (a document exist
 | `master_venue_asset`    | `uq_master_venue_asset_venue_file`    | btree | `master_venue_id, file_name` (UNIQUE)     | Re-ingest idempotency                                  |
 | `master_venue_asset`    | `idx_master_venue_asset_venue`        | btree | `master_venue_id`                         | FK lookup                                              |
 | `shedlock`              | primary key                           | btree | `name`                                    | ShedLock single-flight lock lookup                     |
+
+The `salesroom_*` indexes are designed, not implemented, and belong to `docintelligence-salesroom-service`'s own tenant changelog (see [D17](../roadmap/decisions/D17-salesroom-service.md)).
 
 ### Cross-schema access rules
 
@@ -870,6 +974,8 @@ PostgreSQL schema-per-tenant means `public.master_venue` lives in a different sc
 3. **No cross-schema DDL-level FK constraints.** The `venues.master_venue_id → master_venue.id` reference is application-enforced only.
 
 4. **Role-level hardening (design target, not implemented).** The intent is that the `docintelligence-catalog-service` connection pool holds only `SELECT` on `public.master_venue*`, with `INSERT / UPDATE / DELETE` revoked, and a separate `master_venue_admin` connection holding write grants for the master-venue worker. No such role split exists in the changelogs or datasource config yet.
+
+5. **A second service reads the tenant schema.** `docintelligence-salesroom-service` reads `venues` from the same `t_{tenantKey}` schema, read-only, to render a board. It never writes a catalog-owned table, and its own tables carry no DB-level FK to `venues` — the reference is application-level so the two DDL owners evolve independently (see [D17](../roadmap/decisions/D17-salesroom-service.md)).
 
 ---
 

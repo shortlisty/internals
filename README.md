@@ -107,8 +107,9 @@ Shortlisty builds on the iQ Key Value open-source foundation (`com.iqkv.foundati
 | `docintelligence-catalog-processing-worker`  | Java service | Async ETL worker: document processing, self-hosted LLM inference, master venue mapping |
 | `docintelligence-mc-ingest-tagvenue-scraper` | Node CLI     | Nightly cron scraper; writes master venue JSONL to S3                                  |
 | `docintelligence-master-venue-worker`        | Java service | Loads JSONL from S3 into the master venue tables                                       |
+| `docintelligence-salesroom-service`          | Java service | Digital Sales Room (Layer 2): salesroom boards, client collaboration, approval — designed |
 
-All services share a single PostgreSQL instance: the `public` schema holds the master venue, and `t_{tenantKey}` schemas hold tenant data. Database decomposition is a named future target once scale justifies it (see [D13](docs/roadmap/decisions/D13-shared-database-per-product.md)).
+All services share a single PostgreSQL instance: the `public` schema holds the master venue, and `t_{tenantKey}` schemas hold tenant data — catalog and, when built, sales room tables, each owned by its service. Database decomposition is a named future target once scale justifies it (see [D13](docs/roadmap/decisions/D13-shared-database-per-product.md) and [D17](docs/roadmap/decisions/D17-salesroom-service.md)).
 
 Full detail: [Architecture Reference](docs/platform/README.md) · [Service Architecture](docs/platform/services.md).
 

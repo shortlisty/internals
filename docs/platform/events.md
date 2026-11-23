@@ -18,7 +18,7 @@
 
 ## 8. Event contracts (RabbitMQ)
 
-Every service publishes to one shared topic exchange, `iqkv.events`, and dead-letters to one shared topic exchange, `iqkv.dlx`. Only two routing keys carry real traffic today: `venue.asset.uploaded` between the catalog service and the processing worker, and `notification.iam.push` from the processing worker back to the platform notification path. The catalog service also consumes tenant lifecycle events to provision per-tenant schemas.
+Every service publishes to one shared topic exchange, `iqkv.events`, and dead-letters to one shared topic exchange, `iqkv.dlx`. Only two routing keys carry real traffic today: `venue.asset.uploaded` between the catalog service and the processing worker, and `notification.iam.push` from the processing worker back to the platform notification path. The catalog service also consumes tenant lifecycle events to provision per-tenant schemas. The designed salesroom service follows the same pattern: it consumes `tenant.created` and `tenant.updated` on its own provisioning queue to run its own tenant changelog (see [D17](../roadmap/decisions/D17-salesroom-service.md)).
 
 Messaging is off by default. Every queue, binding, publisher, and consumer in these services is gated by `iqkv.messaging.rabbitmq.enabled` (env `MESSAGING_ENABLED`, default `false`); when it is `false`, none of the beans below exist and the platform behaves as a pure HTTP + scheduled system.
 
@@ -100,7 +100,8 @@ The following routing keys, queues, and consumers appear in earlier design draft
 | ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
 | `venue.created`, `venue.updated`, `venue.stage_changed`                                                           | Venue lifecycle and `profile_stage` recalculation          |
 | `asset.uploaded`, `asset.deleted`                                                                                 | Asset lifecycle (the real key is `venue.asset.uploaded`)   |
-| `proposal.shared`, `proposal.approved`, `proposal.client_activity`                                                | Deal-room proposal sharing, approval, and client activity  |
+| `proposal.shared`, `proposal.approved`, `proposal.client_activity`                                                | Sales room board sharing, approval, and client activity — published by `docintelligence-salesroom-service` |
+| `docintelligence.salesroom.tenant.provisioning` (+ `.dlq`)                                                        | Sales room tenant provisioning on `tenant.created` / `tenant.updated` (mirrors the catalog provisioning queue) |
 | `extraction.started`, `extraction.completed`, `extraction.failed`                                                 | Extraction job progress and failure                        |
 | `docintelligence.extraction.priority`, `docintelligence.extraction.standard`                                      | Plan-tiered priority vs. standard extraction queues        |
 | `docintelligence.metadata.aggregation`, `.0`–`.15`, `docintelligence.extraction.dlq`                              | Per-venue metadata aggregation and its hash-slot scale-out |
@@ -122,7 +123,7 @@ The intended mapping, if plan enforcement is built:
 | ------------------------ | ---- | --- | ---------- | --------------------------------------------------------- |
 | `max_venues`             | 10   | 500 | unlimited  | `docintelligence-catalog-service`: before create          |
 | `max_assets_per_venue`   | 20   | 100 | unlimited  | `docintelligence-catalog-service`: before upload          |
-| `max_proposals`          | 3    | 50  | unlimited  | `docintelligence-catalog-service`: before proposal create |
+| `max_proposals`          | 3    | 50  | unlimited  | `docintelligence-salesroom-service`: before board create  |
 | `basic_extraction`       | ✅   | ✅  | ✅         | AI processing: PDF text only                              |
 | `advanced_extraction`    | ⛔   | ✅  | ✅         | AI processing: all asset types                            |
 | `video_support`          | ⛔   | ✅  | ✅         | `docintelligence-catalog-service`: reject VIDEO upload    |

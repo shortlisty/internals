@@ -46,6 +46,7 @@ No service declares a compile dependency on another service, so no service can b
 - `docintelligence-catalog-processing-worker` — **implemented venue asset pipeline.** Consumes `venue.asset.uploaded`, downloads the object from MinIO, routes it through a content-type extraction strategy (Apache Tika plus Ollama `llama3.2` classification), derives and links the tenant venue, runs the post-extraction filter chain (including the `MasterVenueMatchService` name-match gap-fill), captures text contents, embeds venues and text contents with Ollama `nomic-embed-text`, publishes an uploader notification, and runs ShedLock-guarded embedding backfills. The full `MC_INHERIT` merge, extraction-job lifecycle, and metadata aggregation described in [etl-pipeline.md](etl-pipeline.md) are designed, not implemented. See [etl-pipeline.md](etl-pipeline.md).
 - `docintelligence-master-venue-worker` — Spring Boot service. **Implemented** as a scheduled ingest worker: it polls the ingest directory shared with the scraper (`iqkv.ingest.dir`, default `/data/mc-ingest`) and upserts each record into `public.master_venue*`. No tenant interaction and no migrations. See [master-venue.md](master-venue.md).
 - Standalone scrapers (`docintelligence-mc-ingest-<source>-scraper`) — Node.js. The `tagvenue` scraper is **implemented**: it produces one folder per venue (`venue.json` plus downloaded `assets/`) in the shared ingest directory. Not deployed as a persistent service.
+- `docintelligence-salesroom-service` — Spring Boot service. **Designed, not implemented.** The Digital Sales Room (Layer 2) service: it assembles salesroom boards from selected catalog venues and an event brief, publishes each as a shareable micro-site, carries two-sided collaboration (comments, client markers, activity feed), and captures the immutable approval snapshot. It shares the docintelligence PostgreSQL instance and owns its own salesroom tables in `t_{tenantKey}` through its own Liquibase tenant changelog, reading the catalog-owned `venues` read-only ([D13](../roadmap/decisions/D13-shared-database-per-product.md), [D17](../roadmap/decisions/D17-salesroom-service.md)). See [services.md § docintelligence-salesroom-service](services.md).
 
 **New infrastructure introduced by Shortlisty:**
 
@@ -137,6 +138,8 @@ try {
 2. If `iqkv.liquibase.upgrade-existing-tenants=true`: discover all `t_*` schemas from `information_schema.schemata` and apply pending tenant changesets to each — failures are logged and skipped, they do not abort startup
 3. Apply tenant migrations to any `iqkv.liquibase.bootstrap-tenants` list (idempotent)
 4. Always migrate the `platform` tenant (landing zone for new users before org creation)
+
+Each service that owns tenant tables runs its own `TenantLiquibaseRunner`. `docintelligence-catalog-service` applies the catalog tenant changelog; `docintelligence-salesroom-service` applies the salesroom tenant changelog to the same `t_{tenantKey}` schema. A tenant is fully migrated only when both runners have run (see [D17](../roadmap/decisions/D17-salesroom-service.md)).
 
 **When to use `public` schema instead of tenant schema:**
 

@@ -1,7 +1,7 @@
 # Shortlisty — API Surface
 
 > **Audience:** Engineering.
-> **Purpose:** The REST API that `docintelligence-catalog-service` actually serves: the tenant venue surface, the master-catalog read and admin surfaces, the asset, text-content, smart-note and enrichment surfaces, the retrieval-augmented ask and chat surfaces, plus conventions and error responses.
+> **Purpose:** The REST API that `docintelligence-catalog-service` actually serves: the tenant venue surface, the master-catalog read and admin surfaces, the asset, text-content, smart-note and enrichment surfaces, the retrieval-augmented ask and chat surfaces, plus conventions and error responses. The designed Sales Room surface belongs to `docintelligence-salesroom-service` and is listed under designed surfaces.
 
 ---
 
@@ -21,7 +21,7 @@
 
 All endpoints live under the service's own base path and follow one set of conventions.
 
-- Base path: `/api/v1/catalog` — every path in this document is relative to it.
+- Base path: `/api/v1/catalog` — every path in this document is relative to it. The designed `docintelligence-salesroom-service` uses its own base path `/api/v1/salesroom` (see [D17](../roadmap/decisions/D17-salesroom-service.md)).
 - All endpoints require a `Bearer` JWT except the public ping (`GET /api/v1/catalog/ping`), `/actuator/**` and the Swagger paths.
 - `POST` (create) → `201 Created` with the resource body
 - `GET`, `PUT` (full replace), `PATCH` (partial update) → `200 OK`
@@ -523,7 +523,7 @@ The `Plan upgrade required` (403) response adds a `featureCode` extension proper
 These surfaces are described in other Shortlisty design docs but do not exist in `docintelligence-catalog-service`. They are listed here so the gap is explicit, not to be treated as implemented API.
 
 - **Annotations** (`POST/PATCH/DELETE /venues/{id}/annotations`) — personal notes, tags, ratings and bookmarks. No annotation table, mapper or resource exists. The `venue_smart_notes` surface is a different, implemented feature.
-- **Proposals and the client board** (`/venues/proposals/**`, public `/venues/share/{token}`) — the Deal Workspace shortlist, share token, approval snapshot and client-only view. No proposal tables, resources or public board exist.
+- **Sales room surface** (`/api/v1/salesroom/**`) — the Digital Sales Room: the planner board surface (create and edit a board, add and reorder venues, read the activity feed, approve) and the public client surface resolved from a share token (view the board, comment, mark preferences). It is not part of `docintelligence-catalog-service`; it belongs to the designed `docintelligence-salesroom-service` (see [D17](../roadmap/decisions/D17-salesroom-service.md) and [services.md § docintelligence-salesroom-service](services.md)). No salesroom tables, resources or public board exist.
 - **Metadata field history** (`GET /venues/{id}/metadata/{field}/history`) — there is no metadata event table and no per-field provenance history. `metadata` is a single JSONB document replaced whole.
 - **Extraction jobs** (`GET /venues/{id}/extractions`) — jobs are not persisted as queryable records; the processing worker emits status onto the asset row instead.
 - **Explicit promote from master venue** (`POST /venues/from-master-venue/{id}`) — a tenant links a venue to a master entry only by passing `masterVenueId` at create time.

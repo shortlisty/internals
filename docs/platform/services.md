@@ -23,26 +23,33 @@ No service depends on another. Event payloads and Liquibase changelogs live insi
 Code that is not a contract between two services is shared instead of copied. The venue model and its MyBatis persistence layer live in `com.iqkv:docintelligence-venue`; the MyBatis type handlers (`JsonTypeHandler`, `PgVectorTypeHandler`, `StringArrayTypeHandler`, `UuidTypeHandler`) live in `com.iqkv:foundation-mybatis-util`. Both are libraries with no deployment of their own, their versions are managed in `boot-parent-pom`, and consumers declare them without a version. The eligibility test for extraction and the reasoning behind it are in [D16](../roadmap/decisions/D16-shared-artifacts.md).
 
 ```
-                               ┌─────────────────────┐
-  Browser / App         ─────► │   Gateway Service   │  (existing)
-                               └──────────┬──────────┘
-                                          │ JWT validated, X-Tenant-ID set
-                               ┌──────────▼──────────┐     ┌─────────────────────┐
-                               │     IAM Service     │     │   Billing Service   │  (existing)
-                               └──────────┬──────────┘     └──────────┬──────────┘
-                                          │                           │ plan entitlements
-  ┌───────────────────────────────────────▼───────────────────────────▼───────────┐
-  │                       docintelligence-catalog-service                       │
+                          ┌─────────────────────┐
+  Browser / App    ─────► │   Gateway Service   │  (existing)
+                          └──────────┬──────────┘
+                                     │ JWT validated, X-Tenant-ID set
+                          ┌──────────▼──────────┐     ┌─────────────────────┐
+                          │     IAM Service     │     │   Billing Service   │  (existing)
+                          └──────────┬──────────┘     └──────────┬──────────┘
+                                     │                           │ plan entitlements
+  ┌──────────────────────────────────▼───────────────────────────▼────────────────┐
+  │                       docintelligence-catalog-service                         │
   │                   venues · assets · metadata · search · api                   │
-  └───────────┬───────────────────────────┬───────────────────────────┬───────────┘
-              │ RabbitMQ                  │ r/w                       │ presigned URL
-              │ venue.asset.uploaded      │                           │ issue + delete
-   ┌─────────────────────┐     ┌─────────────────────┐     ┌─────────────────────┐
-   │ docintelligence-    │     │ PostgreSQL          │     │ S3 / MinIO          │
-   │ catalog-processing- │     │ t_{tenantKey}       │     │ docintelligence/    │
-   │ worker (async)      │     │ public.master_venue │     │   tenant/           │
-   │ (no REST API)       │     │ + pgvector          │     │   master-catalog/   │
-   └─────────────────────┘     └─────────────────────┘     └─────────────────────┘
+  └──────┬────────────────────┬────────────────────┬──────────────────────────────┘
+         │ RabbitMQ           │ r/w                │ presigned URL
+         │ venue.asset.       │                    │ issue + delete
+         │ uploaded           │                    │
+  ┌──────▼──────────────┐  ┌──▼──────────────────┐  ┌─────────────────────┐
+  │ docintelligence-    │  │ PostgreSQL          │  │ S3 / MinIO          │
+  │ catalog-processing- │  │ t_{tenantKey}       │  │ docintelligence/    │
+  │ worker (async)      │  │ public.master_venue │  │   tenant/           │
+  │ (no REST API)       │  │ + pgvector          │  │   master-catalog/   │
+  └─────────────────────┘  └──▲──────────────────┘  └─────────────────────┘
+                              │ r/o `venues`
+                              │ r/w salesroom tables
+  ┌───────────────────────────┴──────────────────────────────────────────────────┐
+  │         docintelligence-salesroom-service  (designed, not built)              │
+  │         salesroom boards · collaboration · approval  ·  public board          │
+  └───────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ### `docintelligence-catalog-service`
@@ -70,9 +77,18 @@ Code that is not a contract between two services is shared instead of copied. Th
 >
 > Scraping (e.g. Tagvenue) is extracted to standalone Node.js scrapers: `docintelligence-mc-ingest-<source>-scraper`. Master Catalog population runs in `docintelligence-master-venue-worker` (Spring Boot). Full cold-start strategy in [master-venue.md](master-venue.md).
 
+### `docintelligence-salesroom-service`
+
+- **Responsibilities (designed, not built):** the Digital Sales Room (Layer 2). Assemble a salesroom board from selected catalog venues and an event brief, publish it as a shareable micro-site, carry two-sided collaboration (planner and client comments, client markers, activity feed), and capture the immutable timestamped approval snapshot. See [salesroom-mechanics.md](../business/digital-sales-room-for-events/salesroom-mechanics.md) and [D17](../roadmap/decisions/D17-salesroom-service.md).
+- **Nature:** a third runtime service with its own HTTP surface. It has no compile dependency on the catalog services and no cross-service API call to them.
+- **Database:** shares the docintelligence PostgreSQL instance ([D13](../roadmap/decisions/D13-shared-database-per-product.md)) and owns its salesroom tables inside the existing `t_{tenantKey}` schema through its own Liquibase tenant changelog. It reads the catalog-owned `venues` table read-only; it holds no DB-level foreign key to `venues`, so the two DDL owners stay independent.
+- **Exposes (designed):** REST API under `/api/v1/salesroom/**` — an authenticated planner surface (create and edit a board, add and reorder venues, read the activity feed, approve) and a public client surface resolved from a share token (view the board, comment, mark preferences). The public surface needs no login.
+- **Publishes (designed):** `proposal.shared` and `proposal.approved` (see [events.md](events.md)).
+- **Consumes (designed):** `tenant.created` and `tenant.updated` on its own provisioning queue, to run its tenant changelog when a tenant is provisioned.
+
 ### Table ownership
 
-Both services share one PostgreSQL instance. DDL ownership is exclusive: `docintelligence-catalog-service` is the only service that runs Liquibase, so every table in `public` and `t_{tenantKey}` is defined by its changelogs. Row writes are shared only where the request path and the async path meet.
+All docintelligence services share one PostgreSQL instance. DDL ownership is exclusive per table: a table in `public` or `t_{tenantKey}` is defined by exactly one service's Liquibase changelogs, and no service runs another service's changelog. `docintelligence-catalog-service` owns the `public` schema and the catalog tables; `docintelligence-salesroom-service` owns the salesroom tables inside `t_{tenantKey}`. Row writes are shared only where the request path and the async path meet. No DB-level foreign key crosses the ownership line (see [D17](../roadmap/decisions/D17-salesroom-service.md)).
 
 | Table                                                         | DDL owner                         | Row writers                                                                             |
 | ------------------------------------------------------------- | --------------------------------- | --------------------------------------------------------------------------------------- |
@@ -83,11 +99,17 @@ Both services share one PostgreSQL instance. DDL ownership is exclusive: `docint
 | `venue_chat_sessions`, `venue_chat_messages`                  | `docintelligence-catalog-service` | catalog-service                                                                         |
 | `master_venue`, `master_venue_alias`, `master_venue_external` | `docintelligence-catalog-service` | `docintelligence-master-venue-worker`                                                   |
 | `master_venue_asset`                                          | `docintelligence-catalog-service` | `docintelligence-master-venue-worker`                                                   |
+| `salesroom_boards`, `salesroom_board_venues`                  | `docintelligence-salesroom-service` | `docintelligence-salesroom-service`                                                   |
+| `salesroom_comments`, `salesroom_markers`                     | `docintelligence-salesroom-service` | `docintelligence-salesroom-service`                                                   |
+| `salesroom_activity`                                          | `docintelligence-salesroom-service` | `docintelligence-salesroom-service`                                                   |
+| `salesroom_approvals`                                         | `docintelligence-salesroom-service` | `docintelligence-salesroom-service`                                                   |
 | `shedlock`                                                    | `docintelligence-catalog-service` | processing-worker (`public.shedlock`, JDBC single-flight locks)                         |
 
 The `processing-worker` reads the `venue_assets` row named by the `venue.asset.uploaded` payload (a lookup by `assetId`, not business logic) and then writes the derived venue, text contents and embeddings back into the same `t_{tenantKey}` schema. It also reads `public.master_venue` read-only, through the shared `MasterVenueMapper`, to link the derived venue and back-fill its blank scalar fields (`MasterVenueMatchService`); it never writes the master tables, and the full MC_INHERIT design is not built.
 
 The master venue tables (`master_venue`, `master_venue_alias`, `master_venue_external`, `master_venue_asset`) are created once in the `public` schema by `docintelligence-catalog-service`'s `system/db.changelog-system.xml` changelog index — see [data-model.md](data-model.md) — so DDL ownership stays with `docintelligence-catalog-service` while the write owner is `docintelligence-master-venue-worker` (see [D15](../roadmap/decisions/D15-dedicated-master-venue-worker.md)). Read-only master venue CRUD over these rows is served by `docintelligence-catalog-service`; the dedup-check endpoint is a design surface, not implemented.
+
+The `salesroom-service` reads the catalog-owned `venues` row for each venue on a board directly from the same `t_{tenantKey}` schema, read-only. It never writes `venues`, and no DB-level foreign key runs from the salesroom tables to `venues`; the reference is application-level, so the two DDL owners evolve independently (see [D17](../roadmap/decisions/D17-salesroom-service.md)). The salesroom tables are a design surface, not implemented.
 
 ---
 
@@ -165,9 +187,21 @@ docintelligence/master-catalog/venues/{venueId}/assets/{assetId}/{fileName}
 
 > Import batches (`docintelligence/master-venue/imports/{importId}/`) and nightly snapshots (`docintelligence/master-venue/exports/{date}/`) are design surfaces, not implemented — master venue population runs as a polling directory ingest, not an S3 import job.
 
+#### Sales room files
+
+```
+docintelligence/salesroom/{tenantKey}/branding/{fileName}
+```
+
+| Path                                                        | Purpose                                                                                              |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `docintelligence/salesroom/{tenantKey}/branding/{fileName}` | Agency logo and branding assets for the board header. Written by `docintelligence-salesroom-service`. |
+
+> Sales room branding files are a design surface, not implemented. Venue photos and attachments on a board are served from their existing catalog keys under `docintelligence/tenant/{tenantKey}/venues/...`; the salesroom service does not copy them.
+
 ### Tenant isolation
 
-- All tenant objects are scoped under `docintelligence/tenant/{tenantKey}/`. Cross-tenant read is structurally impossible without knowing the other tenant's key.
+- All tenant objects are scoped under `docintelligence/tenant/{tenantKey}/` (catalog assets) or `docintelligence/salesroom/{tenantKey}/` (sales room branding). Cross-tenant read is structurally impossible without knowing the other tenant's key.
 - The service account holds a single S3 IAM policy allowing `s3:GetObject`, `s3:PutObject`, `s3:DeleteObject` on the full `docintelligence/*` prefix. Presigned URLs are scoped to the exact object key.
 - Master catalog paths (`docintelligence/master-catalog/*`) are not accessible via tenant-issued presigned URLs. Written only by the platform's internal job service account (`docintelligence-master-venue-worker`).
 
