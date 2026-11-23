@@ -172,25 +172,25 @@ A distinct cluster that deals with floor plan geometry, spatial extraction, or i
 
 ### Shortlisty vs. product-adjacent tools
 
-| Capability                                    |       Shortlisty        | Qwilr / Dock.us | Cvent / VenueScanner | HoneyBook / Aisle Planner / Dubsado / Planning Pod |     DIY stack      |
-| --------------------------------------------- | :---------------------: | :-------------: | :------------------: | :------------------------------------------------: | :----------------: |
-| Planner-owned venue knowledge base            |           ✅            |       ⛔        |          ⛔          |                         ⛔                         |  Partial (manual)  |
-| AI extraction from agency's own docs          |           ✅            |       ⛔        |          ⛔          |                         ⛔                         |         ⛔         |
-| Structured venue catalog (search + filter)    |           ✅            |       ⛔        |          ⛔          |                         ⛔                         | Partial (Airtable) |
-| Event-specific filtering of venue data        |           ✅            |       ⛔        |          ⛔          |                         ⛔                         |         ⛔         |
-| Client-facing interactive salesroom (micro-site)  |           ✅            |       ✅        |          ⛔          |                      Partial                       |         ⛔         |
-| No client login required                      |           ✅            |       ✅        |          —           |                         ⛔                         |         ✅         |
-| Two-sided comments and collaboration          |           ✅            |     Partial     |          ⛔          |                      Partial                       |  Partial (email)   |
-| Floor plan / photo preview in pitch           |           ✅            |     Partial     |          ⛔          |                         ⛔                         |         ⛔         |
-| Approval → immutable snapshot (SSOT)          |           ✅            |       ⛔        |          ⛔          |               Partial (e-sign only)                |         ⛔         |
-| Immutable audit trail of all proposal actions |           ✅            |       ⛔        |          ⛔          |                         ⛔                         |         ⛔         |
-| Provenance-tagged pitch metadata              |           ✅            |       ⛔        |          ⛔          |                         ⛔                         |         ⛔         |
-| Confidence-tier badges (client-visible)       |           ✅            |       ⛔        |          ⛔          |                         ⛔                         |         ⛔         |
-| Structured client preference capture          |           ✅            |     Partial     |          ⛔          |                      Partial                       |         ⛔         |
-| Agency white-label (custom domain)            |     ✅ (Business+)      |       ✅        |          —           |                         ✅                         |        n/a         |
-| SMB-friendly pricing                          |           ✅            |       ✅        |          ⛔          |                         ✅                         |     ✅ (free)      |
-| Venue discovery (new venues)                  | Master catalog backdrop |       ⛔        |          ✅          |                         ⛔                         |         ⛔         |
-| Sync approved snapshot → CRM / ops tools      |           ✅            |       ⛔        |          ⛔          |                    n/a (vendor)                    |         ⛔         |
+| Capability                                       |       Shortlisty        | Qwilr / Dock.us | Cvent / VenueScanner | HoneyBook / Aisle Planner / Dubsado / Planning Pod |     DIY stack      |
+| ------------------------------------------------ | :---------------------: | :-------------: | :------------------: | :------------------------------------------------: | :----------------: |
+| Planner-owned venue knowledge base               |           ✅            |       ⛔        |          ⛔          |                         ⛔                         |  Partial (manual)  |
+| AI extraction from agency's own docs             |           ✅            |       ⛔        |          ⛔          |                         ⛔                         |         ⛔         |
+| Structured venue catalog (search + filter)       |           ✅            |       ⛔        |          ⛔          |                         ⛔                         | Partial (Airtable) |
+| Event-specific filtering of venue data           |           ✅            |       ⛔        |          ⛔          |                         ⛔                         |         ⛔         |
+| Client-facing interactive salesroom (micro-site) |           ✅            |       ✅        |          ⛔          |                      Partial                       |         ⛔         |
+| No client login required                         |           ✅            |       ✅        |          —           |                         ⛔                         |         ✅         |
+| Two-sided comments and collaboration             |           ✅            |     Partial     |          ⛔          |                      Partial                       |  Partial (email)   |
+| Floor plan / photo preview in pitch              |           ✅            |     Partial     |          ⛔          |                         ⛔                         |         ⛔         |
+| Approval → immutable snapshot (SSOT)             |           ✅            |       ⛔        |          ⛔          |               Partial (e-sign only)                |         ⛔         |
+| Immutable audit trail of all proposal actions    |           ✅            |       ⛔        |          ⛔          |                         ⛔                         |         ⛔         |
+| Provenance-tagged pitch metadata                 |           ✅            |       ⛔        |          ⛔          |                         ⛔                         |         ⛔         |
+| Confidence-tier badges (client-visible)          |           ✅            |       ⛔        |          ⛔          |                         ⛔                         |         ⛔         |
+| Structured client preference capture             |           ✅            |     Partial     |          ⛔          |                      Partial                       |         ⛔         |
+| Agency white-label (custom domain)               |     ✅ (Business+)      |       ✅        |          —           |                         ✅                         |        n/a         |
+| SMB-friendly pricing                             |           ✅            |       ✅        |          ⛔          |                         ✅                         |     ✅ (free)      |
+| Venue discovery (new venues)                     | Master catalog backdrop |       ⛔        |          ✅          |                         ⛔                         |         ⛔         |
+| Sync approved snapshot → CRM / ops tools         |           ✅            |       ⛔        |          ⛔          |                    n/a (vendor)                    |         ⛔         |
 
 ### Broad capability matrix across all covered tools
 

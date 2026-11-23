@@ -7,19 +7,19 @@
 
 ## Document map
 
-| Document                                         | Contents                                                                                                                             |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
-| **This file**                                    | Platform context, foundation reuse, tech stack decisions, implementation patterns                                                    |
-| [data-model.md](data-model.md)                   | Domain model, canonical field set, schema versioning, database schema & indexes                                                      |
-| [services.md](services.md)                       | Service decomposition, table ownership and code-sharing rules, S3 layout                                                             |
-| [aggregation.md](aggregation.md)                 | Metadata aggregation, conflict resolution, FIFO race-condition prevention                                                            |
-| [master-venue.md](master-venue.md)               | Master Venue Catalog — cold start, alias normalisation, MC_INHERIT merge algorithm                                                   |
-| [etl-pipeline.md](etl-pipeline.md)               | ETL pipeline — trigger, content-type extraction strategies, ordered filter chain, embedding backfill, processing SLAs                |
-| [search.md](search.md)                           | Search architecture — keyword, semantic, geo, hybrid, cross-source orchestration                                                     |
-| [api.md](api.md)                                 | REST API surface — all endpoints, DTOs, error responses                                                                              |
-| [events.md](events.md)                           | RabbitMQ event contracts, plan entitlement mapping                                                                                   |
-| [observability.md](observability.md)             | Prometheus metrics, Grafana dashboards, security model                                                                               |
-| [roadmap-decisions.md](roadmap-decisions.md)     | Open decisions, pre-Sprint 1 tasks, Phase 2/3 design backlog                                                                         |
+| Document                                     | Contents                                                                                                              |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| **This file**                                | Platform context, foundation reuse, tech stack decisions, implementation patterns                                     |
+| [data-model.md](data-model.md)               | Domain model, canonical field set, schema versioning, database schema & indexes                                       |
+| [services.md](services.md)                   | Service decomposition, table ownership and code-sharing rules, S3 layout                                              |
+| [aggregation.md](aggregation.md)             | Metadata aggregation, conflict resolution, FIFO race-condition prevention                                             |
+| [master-venue.md](master-venue.md)           | Master Venue Catalog — cold start, alias normalisation, MC_INHERIT merge algorithm                                    |
+| [etl-pipeline.md](etl-pipeline.md)           | ETL pipeline — trigger, content-type extraction strategies, ordered filter chain, embedding backfill, processing SLAs |
+| [search.md](search.md)                       | Search architecture — keyword, semantic, geo, hybrid, cross-source orchestration                                      |
+| [api.md](api.md)                             | REST API surface — all endpoints, DTOs, error responses                                                               |
+| [events.md](events.md)                       | RabbitMQ event contracts, plan entitlement mapping                                                                    |
+| [observability.md](observability.md)         | Prometheus metrics, Grafana dashboards, security model                                                                |
+| [roadmap-decisions.md](roadmap-decisions.md) | Open decisions, pre-Sprint 1 tasks, Phase 2/3 design backlog                                                          |
 
 ---
 

@@ -21,13 +21,13 @@
 
 **Motion:** Direct outreach + white-glove onboarding.
 
-| Step | Action                                                                                                                                          | Owner         | Success signal                    |
-| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------- | --------------------------------- |
-| 1    | Build list of 30 agencies (LinkedIn + local directories + MPI/ILEA chapters)                                                                    | Founder       | 30 qualified contacts             |
+| Step | Action                                                                                                                                              | Owner         | Success signal                    |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- | --------------------------------- |
+| 1    | Build list of 30 agencies (LinkedIn + local directories + MPI/ILEA chapters)                                                                        | Founder       | 30 qualified contacts             |
 | 2    | Personalized outreach: "I built a tool that turns your venue files into a client salesroom board in 5 minutes — want to try it on your next brief?" | Founder       | 8–12 replies                      |
-| 3    | 15-min call → offer free import of first 20 venues                                                                                              | Founder       | 6–8 accept                        |
+| 3    | 15-min call → offer free import of first 20 venues                                                                                                  | Founder       | 6–8 accept                        |
 | 4    | Concierge import + first salesroom board generated for a real brief                                                                                 | Founder + eng | Agency sends board to real client |
-| 5    | Follow up after first client interaction; convert to paid                                                                                       | Founder       | 10 paying                         |
+| 5    | Follow up after first client interaction; convert to paid                                                                                           | Founder       | 10 paying                         |
 
 **Talking points that work:**
 
@@ -53,7 +53,7 @@
 | Day | Trigger                    | Action                                                                        |
 | --- | -------------------------- | ----------------------------------------------------------------------------- |
 | 0   | Signup                     | Concierge or self-serve: import ≥ 5 venues (or use master-venue backdrop)     |
-| 1   | First venue ready          | In-app prompt: "Generate your first salesroom board"                              |
+| 1   | First venue ready          | In-app prompt: "Generate your first salesroom board"                          |
 | 3   | No pitch yet               | Email + in-app: "Pick a real brief this week and send a board"                |
 | 7   | Pitch sent, no client open | Nudge: "Client hasn't opened the board yet — want a short reminder template?" |
 | 14  | Still no approval          | Personal check-in: "What blocked the approval?"                               |
