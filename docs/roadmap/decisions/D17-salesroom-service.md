@@ -1,7 +1,7 @@
 # D17 — Sales room as a dedicated service on the shared docintelligence database
 
 > **Audience:** Engineers, architects.
-> **Purpose:** Record the decision to build the Digital Sales Room (Layer 2) as a new `docintelligence-salesroom-service` that shares the docintelligence PostgreSQL instance, owns its own tenant tables, and reads the catalog tables read-only.
+> **Purpose:** Record the decision to build the Digital Sales Room (Layer 2) as a new `docintelligence-salesroom-service` that shares the docintelligence PostgreSQL instance, owns its own tenant tables, and reads the catalog tables read-only. It also records the two MVP rules for how that service holds its data: references to source assets are application-level, and sales room content is label and value data rather than fixed columns.
 
 ---
 
@@ -43,7 +43,8 @@ A third runtime service owns the salesroom domain: its own HTTP surface (`/api/v
 
 - It shares the docintelligence PostgreSQL instance, extending [D13](D13-shared-database-per-product.md).
 - It owns its salesroom tables inside the existing `t_{tenantKey}` schema, through its own Liquibase tenant changelog. It is the DDL owner and the only row writer of those tables.
-- It reads the catalog-owned `venues` table read-only. It holds no DB-level foreign key to `venues`; the reference is application-level, so the two DDL owners stay independent.
+- It reads the catalog-owned `venues` table read-only. It holds no DB-level foreign key to `venues` or to any other source asset it points at (media keys, author ids). Every reference is application-level, so the two DDL owners stay independent and the storage layer can be extracted into its own database later without rewriting constraints.
+- It stores sales room content (a pitch, a proposal, a panel inside one) as label and value pairs, each marked optional or required, not as fixed columns. The platform defines variants (schemas) a planner can pick as a starting point; the planner is not limited to them and can build their own presentation of that document or screen. Required values gate sharing and approval.
 - It exposes its own base path `/api/v1/salesroom`: an authenticated planner surface and a public client surface resolved from a share token.
 - It provisions its own tenant tables by consuming `tenant.created` and `tenant.updated` on its own queue, the same pattern the catalog service uses.
 
@@ -57,13 +58,18 @@ The two-layer architecture is the product's core, so the service boundary follow
 
 Sharing the database keeps the pre-PMF operational simplicity from D13 and lets the salesroom read catalog venues without a cross-service API or event-carried state. That is the same reasoning D13 applies to the processing worker.
 
+The data rules follow from what the sales room sells: a presentation, not a record. The tools in this category let a seller compose the page the buyer sees, and no fixed column set survives the second agency's template. Storing content as label and value pairs with optional and required markers keeps one table shape across agencies and lets each planner define their own screens without a migration. References work the same way, validated in the application, which keeps the database boundary between services clean and leaves the storage split named in D13 open.
+
+The separation also settles what each side has to be. The catalog keeps its own concerns (ingestion, extraction, search, master venue) and the sales room never inherits them, so a change on either side stays inside its service. Sales rooms stay open by design: a different event case or a lower level of data quality is still just a different label and value set, and the same board can be rendered with different layouts, skins and themes without touching the stored data. What varies per agency and per deal is content and presentation; tenancy, provisioning, storage and metrics stay fixed underneath, which is what keeps the platform operable as a SaaS.
+
 ---
 
 ## Consequences
 
 - The shared instance now has two DDL owners in `t_{tenantKey}`. `docintelligence-catalog-service` owns the venue tables; `docintelligence-salesroom-service` owns the salesroom tables. The table-ownership table in [services.md](../../platform/services.md) records who owns what, and neither service runs the other's changelog.
 - Tenant creation fans out to two provisioning consumers. A tenant is fully provisioned only when both services have run their tenant changelogs.
-- No DB-level foreign key crosses the ownership line between salesroom tables and `venues`. Referential integrity is application-level.
+- No DB-level foreign key crosses the ownership line between salesroom tables and `venues` or any other source asset. Referential integrity is application-level, and the same split applies to content: the database enforces schema and tenancy, while the service enforces reference validity and required values.
+- Content structure is data, not DDL. Adding or changing a pickable variant is a row change and required-value checks live in the service, so the tenant schema stays identical across agencies and no agency's template forces a migration.
 - The `salesroom_db` split named in D13 remains a future target. It becomes relevant only when salesroom data volume or write pattern justifies a separate instance. Until then the shared instance stands.
 - The `max_proposals` plan entitlement, which maps to a salesroom board, is enforced by the salesroom service, not the catalog service.
 
