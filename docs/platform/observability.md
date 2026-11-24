@@ -36,24 +36,24 @@ Each of the four implemented DocIntelligence services ships its own `docker/` lo
 
 These names appear in earlier design drafts. None exist in the source of any service.
 
-| Metric                                                 | Intended labels                         | Intended use                                                                   |
-| ------------------------------------------------------ | --------------------------------------- | ------------------------------------------------------------------------------ |
-| `docintelligence_venues_total`                         | `tenant_id`, `status`                   | Venue count by state                                                           |
-| `docintelligence_assets_uploaded_total`                | `tenant_id`, `asset_type`               | Upload volume                                                                  |
-| `docintelligence_extractions_total`                    | `tenant_id`, `extractor_type`, `status` | Success/failure rates                                                          |
-| `docintelligence_extraction_duration_seconds`          | `extractor_type`                        | Latency histogram                                                              |
-| `docintelligence_ai_cost_usd_total`                    | `tenant_id`, `model`                    | Cost tracking — moot with self-hosted Ollama; there is no per-token billing    |
-| `docintelligence_search_requests_total`                | `search_mode`, `scope`                  | keyword / semantic; scope filter                                               |
-| `docintelligence_search_latency_seconds`               | `search_mode`, `branch`                 | Branch-level latency — no cross-source orchestrator exists to split it         |
-| `docintelligence_search_failures_total`                | `branch`                                | Branch failure counter — no parallel branches to fail                          |
-| `docintelligence_metadata_schema_version_seen_total`   | `tenant_id`, `schema_version`, `op`     | JSONB migration telemetry — no `MetadataMigrator` runs                         |
-| `docintelligence_metadata_migration_duration_seconds`  | `target_version`                        | Migration-chain latency — no migration chain                                   |
-| `docintelligence_mc_match_total`                       | `stage`, `outcome`                      | Master venue match outcomes — `MasterVenueMatchService` logs at INFO/WARN only |
-| `docintelligence_mc_match_confidence_seconds`          | `stage`                                 | Match confidence histogram — not emitted                                       |
-| `docintelligence_venue_import_from_master_venue_total` | `tenant_id`, `status`                   | Explicit promote endpoint — that endpoint does not exist                       |
-| `docintelligence_item_vectors_rows_total`              | `tenant_id`                             | `item_vectors` row gauge — no such table exists                                |
-| `docintelligence_master_venue_entry_sweep_total`       | `outcome`                               | Orphan-`master_venue_id` sweep — the sweep job does not exist                  |
-| `docintelligence_salesroom_boards_total`               | `tenant_id`, `status`                   | Sales room boards by state — no salesroom service exists                       |
+| Metric                                                 | Intended labels                         | Intended use                                                                      |
+| ------------------------------------------------------ | --------------------------------------- | --------------------------------------------------------------------------------- |
+| `docintelligence_venues_total`                         | `tenant_id`, `status`                   | Venue count by state                                                              |
+| `docintelligence_assets_uploaded_total`                | `tenant_id`, `asset_type`               | Upload volume                                                                     |
+| `docintelligence_extractions_total`                    | `tenant_id`, `extractor_type`, `status` | Success/failure rates                                                             |
+| `docintelligence_extraction_duration_seconds`          | `extractor_type`                        | Latency histogram                                                                 |
+| `docintelligence_ai_cost_usd_total`                    | `tenant_id`, `model`                    | Cost tracking — moot with self-hosted Ollama; there is no per-token billing       |
+| `docintelligence_search_requests_total`                | `search_mode`, `scope`                  | keyword / semantic; scope filter                                                  |
+| `docintelligence_search_latency_seconds`               | `search_mode`, `branch`                 | Branch-level latency — no cross-source orchestrator exists to split it            |
+| `docintelligence_search_failures_total`                | `branch`                                | Branch failure counter — no parallel branches to fail                             |
+| `docintelligence_metadata_schema_version_seen_total`   | `tenant_id`, `schema_version`, `op`     | JSONB migration telemetry — no `MetadataMigrator` runs                            |
+| `docintelligence_metadata_migration_duration_seconds`  | `target_version`                        | Migration-chain latency — no migration chain                                      |
+| `docintelligence_mc_match_total`                       | `stage`, `outcome`                      | Master venue match outcomes — `MasterVenueMatchService` logs at INFO/WARN only    |
+| `docintelligence_mc_match_confidence_seconds`          | `stage`                                 | Match confidence histogram — not emitted                                          |
+| `docintelligence_venue_import_from_master_venue_total` | `tenant_id`, `status`                   | Explicit promote endpoint — that endpoint does not exist                          |
+| `docintelligence_item_vectors_rows_total`              | `tenant_id`                             | `item_vectors` row gauge — no such table exists                                   |
+| `docintelligence_master_venue_entry_sweep_total`       | `outcome`                               | Orphan-`master_venue_id` sweep — the sweep job does not exist                     |
+| `docintelligence_salesroom_boards_total`               | `tenant_id`, `status`                   | Sales room boards by state — no salesroom service exists                          |
 | `docintelligence_salesroom_client_activity_total`      | `tenant_id`, `action`                   | Client board activity (views, comments, selections) — no salesroom service exists |
 
 Where the platform needs visibility today it relies on structured JSON logs. The `MasterVenueMatchService` and both embedding backfills log at INFO/WARN; nothing aggregates those logs into metrics.
