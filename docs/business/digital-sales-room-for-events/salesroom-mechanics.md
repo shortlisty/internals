@@ -1,7 +1,7 @@
 # Pitch mechanics
 
 > **Audience:** Founders, team.
-> **Purpose:** How the salesroom board is structured, what it contains, and how both sides interact with it.
+> **Purpose:** How a salesroom board is built, how it is structured, what it contains, and how both sides interact with it.
 
 ---
 
@@ -17,6 +17,21 @@ pitch.youragency.com/p/{slug}     — Business / Enterprise tier (custom domain)
 No login required to view. No app to install. The client opens a link.
 
 From the client's perspective it looks and feels like a bespoke agency microsite — agency logo, agency colours, agency name in the header. The only Shortlisty reference is a small footer note: _"Powered by Shortlisty"_ (free/Pro) or removed entirely (Enterprise white-label).
+
+---
+
+## Building a board
+
+The planner assembles a board inside the tenant app with a multi-step builder:
+
+1. **Name and client contact.** A working title, the client organisation, and the client contact the board will be sent to.
+2. **Template.** Start from a ready-made template — basic, wedding, corporate training, and so on. A template is a starting point for the board's structure, not a limit.
+3. **Venues.** Pick one or more venues from the catalog. The order the planner sets is the order the client sees.
+4. **Brief and form.** Turn on the form fields the client fills in (guest count, date options, catering needs, anything custom), each marked optional or required.
+5. **Notes.** Add notes for the client and notes kept internal to the agency.
+6. **Send.** Sharing produces the private link. The board becomes visible to the client only when the planner sends it.
+
+Board content is stored as **label and value** pairs, each marked optional or required. Templates and their placeholders are defined in code and ship with the product, so the planner can add, remove, or rename any label to build their own presentation of the board without waiting for a change to the product. A template cannot drift from the tool: it is a starting layout, not a fixed form. Required values must be filled in before the board can be shared or approved.
 
 ---
 
@@ -55,8 +70,8 @@ Each selected venue gets a card. Cards are the core of the board — rich, visua
 
 The info layer is not a dump of all extracted metadata. It is filtered and ranked by relevance to the specific event brief. A corporate conference board shows AV specs prominently; a wedding board shows catering and curfew.
 
-**Status indicator:**
-Client-side only — shortlisted / considering / declined. Visible to the agency in real time.
+**Client preference:**
+Each client can mark a venue as favourite, maybe, or rejected. The agency sees these marks in real time. When the client settles on one, it becomes the board's chosen venue.
 
 ### Comparison view (optional)
 
@@ -81,23 +96,33 @@ The spec panel is editable by the agency and visible to the client. When the cli
 
 ### Comments and chat
 
-Contextual comments attached to specific venues, photos, or spec items — not a global chat thread.
+Contextual comments attached to a specific venue or to the board as a whole — not a global chat thread.
 
 - Client clicks on a floor plan and asks: "Can we move the stage to the north wall?"
 - Agency planner gets a notification, responds in context
 - AI assist: planner can ask "what does the catalog say about stage rigging at this venue?" — answer pulled from extraction data
 
-All threads are visible to both sides in the board. No information lives in email.
+Comments are two-sided: client threads are visible to both sides, and no information lives in email. The planner can also leave an **internal** note on a board or a venue — visible only to the agency and never rendered on the client's page.
 
-### Markers
+### Selections
 
-Visual annotations on floor plans and photos — the agency or client can drop a pin or draw an area with a note attached.
+Each client participant can mark every venue on the board as favourite, maybe, or rejected. A board can carry more than one client — the decision maker, the person who pays, and anyone else with a say — and each person's marks are tracked separately, so the agency can see where the group agrees and where it does not.
 
-- "Stage goes here"
-- "This column blocks sightlines for 30% of the room"
-- "Emergency exit — keep clear"
+When the client settles on a venue, it becomes the board's **chosen venue** — one authoritative answer, mirrored onto the board. The other marks are the narrowing that leads there.
 
-Markers are per-venue, stored with the board, and included in the snapshot on approval.
+Selections are stored with the board and included in the snapshot on approval.
+
+### People and roles
+
+A board carries the people on the client side: name, email, and role — decides, pays, or other. A board can be set to gate on email, so a person's activity counts only after they confirm their email. The agency sees who has opened the board and who has acted on it.
+
+### Plan of record
+
+The board holds the plan of record — the steps toward the event, each owned by the agency or the client, with an optional due date and a done flag. It keeps "what happens next" in the same place as the pitch, instead of in a separate thread.
+
+### Brief and form answers
+
+The planner defines the form the client fills in: each field has a label, a type, an optional or required flag, and a side that fills it. Client answers are stored on the board, so the brief and the values it feeds stay attached to the pitch.
 
 ### Activity feed
 
@@ -105,8 +130,10 @@ Lightweight timeline visible to the agency (not the client):
 
 - Client opened the board
 - Client spent 4 minutes on venue 2
-- Client shortlisted venues 1 and 3
+- Client marked venues 1 and 3 as favourite
+- Client answered the guest-count field
 - Client left a question on venue 2
+- Client approved the board
 
 Gives the planner enough signal to follow up at the right moment without being intrusive.
 
@@ -153,14 +180,16 @@ When the client clicks **Approve**:
 
 1. Board status locks — no further edits without explicit revision
 2. System generates an immutable snapshot:
-   - Selected venue(s) with full metadata at that version
+   - The chosen venue and the other venues on the board, with their metadata at that version
    - Event spec panel state
-   - All comments and markers
-   - Client identity (name / email, collected at approval time if not already known)
+   - All comments, selections, plan items, and form answers
+   - Client participant identity (name / email, collected at approval time if not already known)
    - Timestamp (UTC)
    - Source citations for every extracted field
 3. Both sides receive a confirmation — email with a link to the locked board and a PDF export option
 4. Agency dashboard shows the board as Approved
+
+Approval is gated on required values. Every field and label marked required must be filled in before the board can be shared or approved, so the snapshot never records an incomplete agreement.
 
 The snapshot is an operational record — what was agreed, when, by whom, sourced from what documents. It is not a legally binding contract, but it reduces disputes significantly and provides a clear paper trail.
 
@@ -183,7 +212,7 @@ From the client's perspective, Pro already looks like an agency-branded microsit
 
 ## Storage and lifecycle
 
-- Pitch board assets (photos, floor plans referenced in the board) are stored for the duration of the active brief plus 30 days after the event date
+- Salesroom board assets (photos, floor plans referenced in the board, branding) are stored for the duration of the active brief plus 30 days after the event date
 - After expiry, the board becomes a static text-only record (metadata and snapshot preserved, binary assets purged)
 - Agency can extend retention or export a full archive before expiry
 

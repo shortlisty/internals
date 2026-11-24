@@ -54,7 +54,7 @@ These names appear in earlier design drafts. None exist in the source of any ser
 | `docintelligence_item_vectors_rows_total`              | `tenant_id`                             | `item_vectors` row gauge — no such table exists                                |
 | `docintelligence_master_venue_entry_sweep_total`       | `outcome`                               | Orphan-`master_venue_id` sweep — the sweep job does not exist                  |
 | `docintelligence_salesroom_boards_total`               | `tenant_id`, `status`                   | Sales room boards by state — no salesroom service exists                       |
-| `docintelligence_salesroom_client_activity_total`      | `tenant_id`, `action`                   | Client board activity (views, comments, markers) — no salesroom service exists |
+| `docintelligence_salesroom_client_activity_total`      | `tenant_id`, `action`                   | Client board activity (views, comments, selections) — no salesroom service exists |
 
 Where the platform needs visibility today it relies on structured JSON logs. The `MasterVenueMatchService` and both embedding backfills log at INFO/WARN; nothing aggregates those logs into metrics.
 

@@ -7,7 +7,7 @@
 
 ## Context
 
-The Digital Sales Room (DSR) is Shortlisty's Layer 2: a shareable salesroom board that turns selected catalog venues into a client-facing micro-site, carries two-sided collaboration (comments, markers, client preferences), and ends in a timestamped, immutable approval snapshot. None of it is built yet.
+The Digital Sales Room (DSR) is Shortlisty's Layer 2: a shareable salesroom board that turns selected catalog venues into a client-facing micro-site, carries two-sided collaboration (comments, selections, client preferences), and ends in a timestamped, immutable approval snapshot. None of it is built yet.
 
 The catalog side is implemented: `docintelligence-catalog-service` (HTTP API, Liquibase owner) and `docintelligence-catalog-processing-worker` (async pipeline). The DSR is the next product increment, so the build has to decide where the salesroom code and its data live.
 
