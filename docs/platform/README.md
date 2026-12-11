@@ -69,7 +69,7 @@ docintelligence-salesroom-service            (Spring Boot — synchronous API, p
 | pgvector extension | On existing PostgreSQL — no new service; `vector(768)` columns with HNSW cosine indexes                                         |
 | IBM Docling        | Optional self-hosted container, Phase 2 only — not implemented                                                                  |
 
-> PostGIS is not used: master and tenant venues store coordinates as `location_lat` / `location_lng` `NUMERIC(9,6)`, and the extension is not installed in the Docker or Helm Postgres images (see `20261020120000-create-master-venue.xml`). Geo search via PostGIS remains a design option only.
+> PostGIS is not used: master and tenant venues store coordinates as `location_lat` / `location_lng` `NUMERIC(9,6)`, and the extension is not installed in the Docker or Helm Postgres images (see `20261020160906-create-master-venue.xml`). Geo search via PostGIS remains a design option only.
 
 ---
 

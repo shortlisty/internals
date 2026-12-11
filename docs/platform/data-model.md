@@ -703,32 +703,32 @@ Migrations live in the service that owns the table. `docintelligence-catalog-ser
 ```
 db/changelog/system/                                 ← public schema, platform-owned
 ├── db.changelog-system.xml                          ← index
-├── 20261013120000-create-shedlock-table.xml
-├── 20261020120000-create-master-venue.xml
-├── 20261027120000-create-master-venue-asset.xml
-├── 20261028120000-add-master-venue-external-identity-unique.xml
-├── 20261029120000-add-master-venue-primary-photo-url.xml
-├── 20261030120000-add-master-venue-embedding.xml
-├── 20261104120000-add-master-venue-metadata-gin.xml
-└── 20261109120000-add-master-venue-metadata-items-gin.xml
+├── 20261013115316-create-shedlock-table.xml
+├── 20261020160906-create-master-venue.xml
+├── 20261027190930-create-master-venue-asset.xml
+├── 20261028124619-add-master-venue-external-identity-unique.xml
+├── 20261102130634-add-master-venue-primary-photo-url.xml
+├── 20261102193204-add-master-venue-embedding.xml
+├── 20261104173418-add-master-venue-metadata-gin.xml
+└── 20261109161534-add-master-venue-metadata-items-gin.xml
 
 db/changelog/tenant/                                 ← t_{tenantKey} schema, per tenant
 ├── db.changelog-tenant.xml                          ← index
-├── 20261109120000-create-venues.xml
-├── 20261109120001-create-venue-documents.xml        ← dropped by 20261109150002
-├── 20261109130000-add-venue-embedding.xml
-├── 20261109140000-add-venue-metadata-items-gin.xml
-├── 20261109150000-create-venue-assets.xml
-├── 20261109150001-add-venue-primary-photo-url.xml   ← dropped by 20261112120000
-├── 20261109150002-drop-venue-documents.xml
-├── 20261111120000-alter-venue-assets-optional-venue-and-status.xml
-├── 20261112120000-drop-venue-primary-photo-url.xml
-├── 20261112130000-create-venue-text-contents.xml
-├── 20261114120000-add-venue-description.xml
-├── 20261115120000-add-venue-text-content-label.xml
-├── 20261118120000-create-venue-chat.xml
-├── 20261119120000-add-venue-chat-message-sources.xml
-└── 20261120120000-create-venue-smart-notes.xml
+├── 20261109121821-create-venues.xml
+├── 20261109121822-create-venue-documents.xml        ← dropped by 20261110110455
+├── 20261109143154-add-venue-embedding.xml
+├── 20261109174731-add-venue-metadata-items-gin.xml
+├── 20261110110453-create-venue-assets.xml
+├── 20261110110454-add-venue-primary-photo-url.xml   ← dropped by 20261112164152
+├── 20261110110455-drop-venue-documents.xml
+├── 20261111132129-alter-venue-assets-optional-venue-and-status.xml
+├── 20261112164152-drop-venue-primary-photo-url.xml
+├── 20261112175131-create-venue-text-contents.xml
+├── 20261113190651-add-venue-description.xml
+├── 20261115181333-add-venue-text-content-label.xml
+├── 20261118113709-create-venue-chat.xml
+├── 20261119120245-add-venue-chat-message-sources.xml
+└── 20261120203514-create-venue-smart-notes.xml
 ```
 
 The `TenantLiquibaseRunner` from `foundation-tenancy` sets the `search_path` to `t_{tenantKey}` before running the tenant changelog, which is why the tenant statements use unqualified table names. The system changelog runs against `public`. The `master_venue`, `master_venue_alias`, `master_venue_external`, `master_venue_asset`, and `shedlock` tables are created in `public` once, not per-tenant.
@@ -745,7 +745,7 @@ The files above are the catalog service's changelogs. The `salesroom_*` tables a
     xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
                         http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.33.xsd">
 
-  <changeSet id="20261109120000-create-venues" author="iqkv">
+  <changeSet id="20261109121821-create-venues" author="iqkv">
 
     <createTable tableName="venues">
       <column name="id" type="UUID">
@@ -798,7 +798,7 @@ The files above are the catalog service's changelogs. The `salesroom_*` tables a
 </databaseChangeLog>
 ```
 
-Later changesets extend this table: `20261109130000-add-venue-embedding.xml` adds `embedding vector(768)` with an HNSW cosine index, `20261109140000-add-venue-metadata-items-gin.xml` adds a GIN index on `metadata->'items'`, and `20261114120000-add-venue-description.xml` adds the nullable `description` column.
+Later changesets extend this table: `20261109143154-add-venue-embedding.xml` adds `embedding vector(768)` with an HNSW cosine index, `20261109174731-add-venue-metadata-items-gin.xml` adds a GIN index on `metadata->'items'`, and `20261113190651-add-venue-description.xml` adds the nullable `description` column.
 
 ### Changeset structure example — `venue_text_contents` table
 
@@ -812,7 +812,7 @@ This example shows the pgvector pattern: a nullable `venue_id` (a document exist
     xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
                         http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.33.xsd">
 
-  <changeSet id="20261112130000-create-venue-text-contents" author="iqkv">
+  <changeSet id="20261112175131-create-venue-text-contents" author="iqkv">
 
     <createTable tableName="venue_text_contents">
       <column name="id" type="UUID">
@@ -874,7 +874,7 @@ This example shows the pgvector pattern: a nullable `venue_id` (a document exist
     xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
                         http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.33.xsd">
 
-  <changeSet id="20261109150000-create-venue-assets" author="iqkv">
+  <changeSet id="20261110110453-create-venue-assets" author="iqkv">
 
     <createTable tableName="venue_assets">
       <column name="id" type="UUID">
@@ -928,7 +928,7 @@ This example shows the pgvector pattern: a nullable `venue_id` (a document exist
 </databaseChangeLog>
 ```
 
-`20261111120000-alter-venue-assets-optional-venue-and-status.xml` later drops the `NOT NULL` on `venue_id` (a file is uploaded before its venue is derived) and adds `status VARCHAR(20)` defaulting to `UPLOADED` plus a nullable `failure_reason`. This changelog replaces `venue_documents` (created by `20261109120001` and dropped by `20261109150002`).
+`20261111132129-alter-venue-assets-optional-venue-and-status.xml` later drops the `NOT NULL` on `venue_id` (a file is uploaded before its venue is derived) and adds `status VARCHAR(20)` defaulting to `UPLOADED` plus a nullable `failure_reason`. This changelog replaces `venue_documents` (created by `20261109121822` and dropped by `20261110110455`).
 
 ### Schema overview
 
