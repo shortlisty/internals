@@ -336,7 +336,7 @@ The ideas folder holds speculative product or architecture pitches that are subs
 - Every document that is part of the `docs/` tree must include a navigation footer:
 
 ```markdown
----
+***
 
 **Docs:** [What is Shortlisty?](../README.md) · [link](path) · [link](path)
 ```
