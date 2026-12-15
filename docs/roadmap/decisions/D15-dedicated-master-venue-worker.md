@@ -7,14 +7,14 @@
 
 ## Context
 
-The master venue pipeline is three steps: a per-provider scraper writes master-venue-ready JSON to S3, a loader writes it into the `public.master_venue*` tables, and the tenant ETL pipeline resolves each venue against those tables at extraction time. The four components and their roles:
+The master venue pipeline is three steps: a per-provider scraper writes one folder per venue, a loader writes it into the `public.master_venue*` tables, and the tenant ETL pipeline resolves each derived venue against those tables. The four components and their roles, as implemented:
 
-| Component                                    | Role                                                                                                                                                        |
-| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `docintelligence-mc-ingest-<source>-scraper` | Node CLI, nightly cron. Scrapes provider sites and writes master-venue-ready JSONL to S3. No LLM, no database access.                                       |
-| `docintelligence-master-venue-worker`        | Reads that JSONL from S3 and writes `public.master_venue*`. Deterministic dedup and normalisation only — no LLM, no tenant schema access.                   |
-| `docintelligence-catalog-processing-worker`  | Tenant ETL: parse, chunk, extract, embed, aggregate; writes tenant-schema tables and maps tenant venues to master venue matches (copy-on-match MC_INHERIT). |
-| `docintelligence-catalog-service`            | Control plane and APIs: venue CRUD, search, asset upload flow, admin master venue management, and the only service that runs Liquibase.                     |
+| Component                                    | Role                                                                                                                                                                                                 |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `docintelligence-mc-ingest-tagvenue-scraper` | Node CLI. Sitemap, search, or URL-file discovery. Writes `<output-dir>/mc-ingest/tagvenue-<id>/venue.json` and an `assets/` folder. No database and no S3.                                          |
+| `docintelligence-master-venue-worker`        | Polls that directory (`iqkv.ingest.dir`, default `/data/mc-ingest`). Upserts `master_venue` with `master_venue_external` on the provider identity, stores photos, embeds with Ollama, deletes the folder. Does not write `master_venue_alias`. No tenant schema. |
+| `docintelligence-catalog-processing-worker`  | Tenant ETL: Tika plus one classifier call, the ordered filter chain including `MasterVenueMatchService`, text contents and embeddings. No chunk store and no metadata aggregation.                  |
+| `docintelligence-catalog-service`            | Catalog API, platform-admin master venue CRUD, and the Liquibase owner of `public` and the catalog tenant tables. The salesroom service runs its own tenant changelog.                              |
 
 This decomposition is already the documented one ([D1](D1-one-service-vs-two.md), [services.md § Table ownership](../../platform/services.md), component inventory in [README.md](../../../README.md)). What was never recorded is _why_ the population role is not folded into the processing worker, given that the two workers share everything below the code:
 
@@ -73,10 +73,12 @@ The loader remains its own Java service, as [D1](D1-one-service-vs-two.md) and [
 
 **Option B: master venue population stays in a dedicated `docintelligence-master-venue-worker`.** Two workers, four components, non-overlapping responsibilities:
 
-- `docintelligence-mc-ingest-<source>-scraper` — scrape providers and emit master-venue-ready JSON to S3. No database access.
-- `docintelligence-master-venue-worker` — read that JSON, run deterministic dedup and normalisation, write `public.master_venue*`. No LLM, no tenant schema.
-- `docintelligence-catalog-processing-worker` — tenant ETL, plus master venue match and MC_INHERIT merge. Read-only across the master venue boundary.
-- `docintelligence-catalog-service` — control plane, APIs, admin master venue management, migrations.
+- `docintelligence-mc-ingest-<source>-scraper` — scrape providers and write a record folder (`venue.json` plus assets) on a shared directory. No database access.
+- `docintelligence-master-venue-worker` — read that folder, upsert on the external identity, store photos, embed the venue. No tenant schema. Fuzzy dedup and alias normalisation are not in this worker.
+- `docintelligence-catalog-processing-worker` — tenant ETL, plus the implemented name-match gap-fill. Read-only across the master venue boundary. The fuller MC_INHERIT provenance merge is not built.
+- `docintelligence-catalog-service` — control plane, APIs, admin master venue management, catalog migrations.
+
+The S3 JSONL import path described while this decision was open did not ship. The scraper and the worker share a directory. The worker does call Ollama, for embeddings only.
 
 This record is **provisional**: the two-worker split is the working assumption, and the import trigger design (admin dry-run/apply events, `--file` CLI, human review before apply) continues to live in [master-venue.md](../../platform/master-venue.md) unchanged.
 

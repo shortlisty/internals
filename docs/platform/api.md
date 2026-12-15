@@ -1,7 +1,7 @@
 # Shortlisty — API Surface
 
 > **Audience:** Engineering.
-> **Purpose:** The REST API that `docintelligence-catalog-service` actually serves: the tenant venue surface, the master-catalog read and admin surfaces, the asset, text-content, smart-note and enrichment surfaces, the retrieval-augmented ask and chat surfaces, plus conventions and error responses. The designed Sales Room surface belongs to `docintelligence-salesroom-service` and is listed under designed surfaces.
+> **Purpose:** The REST APIs that `docintelligence-catalog-service` and `docintelligence-salesroom-service` actually serve, plus conventions and error responses. The public salesroom micro-site is not implemented.
 
 ---
 
@@ -13,7 +13,7 @@
 - [master-venue.md](master-venue.md) — the master catalog read and admin surfaces
 - [services.md](services.md) — two-phase presigned URL upload flow, S3 key layout
 - [events.md](events.md) — the `venue.asset.uploaded` event published when an asset is confirmed
-- [roadmap-decisions.md](roadmap-decisions.md) — proposals, client board and plan gating that are not built yet
+- [roadmap-decisions.md](roadmap-decisions.md) — the public client board and plan gating that are not built yet
 
 ---
 
@@ -21,7 +21,7 @@
 
 All endpoints live under the service's own base path and follow one set of conventions.
 
-- Base path: `/api/v1/catalog` — every path in this document is relative to it. The designed `docintelligence-salesroom-service` uses its own base path `/api/v1/salesroom` (see [D17](../roadmap/decisions/D17-salesroom-service.md)).
+- Catalog base path: `/api/v1/catalog`. Salesroom base path: `/api/v1/salesroom` (see [D17](../roadmap/decisions/D17-salesroom-service.md)). Paths in each section are relative to that service's base unless written in full.
 - All endpoints require a `Bearer` JWT except the public ping (`GET /api/v1/catalog/ping`), `/actuator/**` and the Swagger paths.
 - `POST` (create) → `201 Created` with the resource body
 - `GET`, `PUT` (full replace), `PATCH` (partial update) → `200 OK`
@@ -43,6 +43,7 @@ Reads, creates and updates require `MEMBER`, `TENANT_OWNER` or `ADMIN`; deletes 
 | Method   | Path               | Authority                       | Status | Notes                                                                                |
 | -------- | ------------------ | ------------------------------- | ------ | ------------------------------------------------------------------------------------ |
 | `GET`    | `/`                | `MEMBER`/`TENANT_OWNER`/`ADMIN` | 200    | Keyword search + exact-city filter + offset pagination. See parameters below.        |
+| `GET`    | `/count`           | `MEMBER`/`TENANT_OWNER`/`ADMIN` | 200    | Count of venues visible to the caller in the active workspace.                       |
 | `GET`    | `/{id}`            | `MEMBER`/`TENANT_OWNER`/`ADMIN` | 200    | Safe projection. 404 when it does not exist.                                         |
 | `GET`    | `/search/semantic` | `MEMBER`/`TENANT_OWNER`/`ADMIN` | 200    | AI planner + cosine ranking over embedded venues. See [search.md](search.md).        |
 | `POST`   | `/`                | `MEMBER`/`TENANT_OWNER`/`ADMIN` | 201    | Creates a venue in the active tenant schema. Curation fields get ingestion defaults. |
@@ -76,10 +77,11 @@ Reads, creates and updates require `MEMBER`, `TENANT_OWNER` or `ADMIN`; deletes 
 ```java
 VenuePublicWriteRequest          // POST / and PUT /{id}
   name (required), description, address, city,
-  locationLat, locationLng, masterVenueId (nullable)
+  locationLat, locationLng, masterVenueId (nullable), visibility
+  // visibility null → PUBLIC for an org tenant, PRIVATE for a personal workspace
 
 VenuePublicPatchRequest          // PATCH /{id}
-  name, description, address, city, locationLat, locationLng, masterVenueId
+  name, description, address, city, locationLat, locationLng, masterVenueId, visibility
   // null = leave unchanged; masterVenueId can be set but not cleared to null via PATCH
 
 VenueMetadataPatchRequest        // PATCH /{id}/metadata
@@ -87,7 +89,7 @@ VenueMetadataPatchRequest        // PATCH /{id}/metadata
 
 VenuePublicResponse              // single record
   id, name, description, address, city, locationLat, locationLng,
-  primaryPhotoUrl, metadata, masterVenueId, createdAt, updatedAt
+  primaryPhotoUrl, metadata, masterVenueId, visibility, createdAt, updatedAt
 
 VenueSummaryView                 // list item
   id, name, city, locationLat, locationLng,
@@ -112,7 +114,18 @@ VenueBulkDeleteRequest           // DELETE /
   ids: List<UUID>  // 1..100
 ```
 
-There is no `status`, `profile_stage`, `country_code`, `source` or `confidence` field on the tenant venue surface.
+There is no `status`, `profile_stage`, `country_code`, `source` or `confidence` field on the tenant venue surface. `created_by` is stored and used for ownership checks; it is on the admin `VenueResponse`, not on `VenuePublicResponse`.
+
+### Shares
+
+Base: `/api/v1/catalog/venues/{id}/shares`. Roles are `ADMIN` (edit, delete, re-share) and `EDITOR` (edit). Creating, changing or revoking a grant requires the venue owner or an existing `ADMIN` grantee.
+
+| Method   | Path          | Authority                       | Status | Notes                          |
+| -------- | ------------- | ------------------------------- | ------ | ------------------------------ |
+| `GET`    | `/`           | `MEMBER`/`TENANT_OWNER`/`ADMIN` | 200    | Grants on the venue.           |
+| `POST`   | `/`           | `MEMBER`/`TENANT_OWNER`/`ADMIN` | 201    | Body: `sharedWithUserId`, `role`. |
+| `PATCH`  | `/{userId}`   | `MEMBER`/`TENANT_OWNER`/`ADMIN` | 200    | Changes `role`.                |
+| `DELETE` | `/{userId}`   | `MEMBER`/`TENANT_OWNER`/`ADMIN` | 204    | Revokes the grant.             |
 
 ---
 
@@ -518,12 +531,35 @@ The `Plan upgrade required` (403) response adds a `featureCode` extension proper
 
 ---
 
+## Salesroom
+
+Base: `/api/v1/salesroom`. Every path below requires a JWT. `SecurityConfig` permits `/ping`, actuator, Swagger, and `/internal/**` without a tenant; it does not permit an anonymous board. The same resources exist for `PLATFORM_ADMIN` under `/api/v1/salesroom/admin/{tenantKey}/…`, which bypasses creator checks.
+
+A board is created as `DRAFT`. Writes against a board in `APPROVED` or `ARCHIVED` are rejected. `POST …/approval` is the transition to `APPROVED`: one row, SHA-256 of the snapshot, `selected_venue_id` set to a venue already on the board.
+
+| Area            | Member paths (under `/boards`)                                      |
+| --------------- | ------------------------------------------------------------------- |
+| Boards          | `GET /`, `GET /count`, `GET /{id}`, `POST /`, `PATCH /{id}`, `DELETE /{id}` |
+| Board venues    | `GET /{id}/venues`, `GET /{id}/venues/count`, `POST /{id}/venues`, `PATCH /{id}/venues/{boardVenueId}`, `DELETE /{id}/venues/{boardVenueId}` |
+| Catalog read    | `GET /{id}/catalog`, `GET /{id}/venues/{boardVenueId}/catalog` — read-only projection of the catalog venue, its master venue, assets, notes and text contents |
+| Participants    | `GET/POST /{boardId}/participants`, `GET /count`, `GET/PATCH/DELETE /{id}` |
+| Plan            | `GET/POST /{boardId}/plan`, `GET /count`, `GET/PATCH/DELETE /{id}` |
+| Form answers    | `GET/POST /{boardId}/form`, `GET /count`, `DELETE /{id}` |
+| Comments        | `GET/POST /{boardId}/comments`, `GET /count`, `PATCH /{id}/body`, `DELETE /{id}` |
+| Selections      | `GET/POST /{boardId}/selections`, `GET /count` — upsert; `state` is `FAVOURITE`, `MAYBE`, `REJECTED` or `CHOSEN` |
+| Activity        | `GET /{boardId}/activity`, `GET /count` — no write endpoint |
+| Approval        | `GET/POST /{boardId}/approval` |
+
+List query parameters follow the catalog pattern: `limit`, `offset`, and a `status` filter on boards. `GET /boards` lists the caller's boards, or boards that contain `venueId` when that query parameter is set.
+
+---
+
 ## Not implemented — designed surfaces
 
-These surfaces are described in other Shortlisty design docs but do not exist in `docintelligence-catalog-service`. They are listed here so the gap is explicit, not to be treated as implemented API.
+These surfaces are described in other Shortlisty design docs but do not exist. They are listed here so the gap is explicit.
 
 - **Annotations** (`POST/PATCH/DELETE /venues/{id}/annotations`) — personal notes, tags, ratings and bookmarks. No annotation table, mapper or resource exists. The `venue_smart_notes` surface is a different, implemented feature.
-- **Sales room surface** (`/api/v1/salesroom/**`) — the Digital Sales Room: the planner board surface (create and edit a board, add and reorder venues, read the activity feed, approve) and the public client surface resolved from a share token (view the board, comment, mark preferences). It is not part of `docintelligence-catalog-service`; it belongs to the designed `docintelligence-salesroom-service` (see [D17](../roadmap/decisions/D17-salesroom-service.md) and [services.md § docintelligence-salesroom-service](services.md)). No salesroom tables, resources or public board exist.
+- **Public salesroom board** — a share-token micro-site with no login. `salesroom_boards.share_token` is stored, and `BoardMapper.findByShareToken` exists, but no controller is mapped to it. See [services.md § docintelligence-salesroom-service](services.md).
 - **Metadata field history** (`GET /venues/{id}/metadata/{field}/history`) — there is no metadata event table and no per-field provenance history. `metadata` is a single JSONB document replaced whole.
 - **Extraction jobs** (`GET /venues/{id}/extractions`) — jobs are not persisted as queryable records; the processing worker emits status onto the asset row instead.
 - **Explicit promote from master venue** (`POST /venues/from-master-venue/{id}`) — a tenant links a venue to a master entry only by passing `masterVenueId` at create time.

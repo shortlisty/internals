@@ -18,16 +18,16 @@
 
 ## 8. Event contracts (RabbitMQ)
 
-Every service publishes to one shared topic exchange, `iqkv.events`, and dead-letters to one shared topic exchange, `iqkv.dlx`. Only two routing keys carry real traffic today: `venue.asset.uploaded` between the catalog service and the processing worker, and `notification.iam.push` from the processing worker back to the platform notification path. The catalog service also consumes tenant lifecycle events to provision per-tenant schemas. The designed salesroom service follows the same pattern: it consumes `tenant.created` and `tenant.updated` on its own provisioning queue to run its own tenant changelog (see [D17](../roadmap/decisions/D17-salesroom-service.md)).
+Every service publishes to one shared topic exchange, `iqkv.events`, and dead-letters to one shared topic exchange, `iqkv.dlx`. Routing keys that carry traffic today are `venue.asset.uploaded`, `notification.iam.push`, `usage.reported` (catalog asset-count deltas), and the tenant lifecycle keys consumed by both the catalog service and the salesroom service. Each of those two services binds `tenant.created` and `tenant.updated` to its own provisioning queue and runs its own tenant changelog (see [D17](../roadmap/decisions/D17-salesroom-service.md)).
 
 Messaging is off by default. Every queue, binding, publisher, and consumer in these services is gated by `iqkv.messaging.rabbitmq.enabled` (env `MESSAGING_ENABLED`, default `false`); when it is `false`, none of the beans below exist and the platform behaves as a pure HTTP + scheduled system.
 
 ### Exchange and queue topology (implemented)
 
-| Exchange      | Type  | Declared by                                              | Notes                                                                             |
-| ------------- | ----- | -------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `iqkv.events` | Topic | `docintelligence-catalog-service`, `…-processing-worker` | Shared platform exchange; re-declaration is idempotent. Durable, not auto-delete. |
-| `iqkv.dlx`    | Topic | `docintelligence-catalog-service`, `…-processing-worker` | Shared dead-letter exchange. Durable, not auto-delete.                            |
+| Exchange      | Type  | Declared by                                                                 | Notes                                                                             |
+| ------------- | ----- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `iqkv.events` | Topic | catalog-service, processing-worker, salesroom-service                       | Shared platform exchange; re-declaration is idempotent. Durable, not auto-delete. |
+| `iqkv.dlx`    | Topic | catalog-service, processing-worker, salesroom-service                       | Shared dead-letter exchange. Durable, not auto-delete.                            |
 
 | Queue                                                | Bound to      | Routing key(s)                     | Arguments                                                                                 | Declared by                       |
 | ---------------------------------------------------- | ------------- | ---------------------------------- | ----------------------------------------------------------------------------------------- | --------------------------------- |
@@ -35,17 +35,20 @@ Messaging is off by default. Every queue, binding, publisher, and consumer in th
 | `docintelligence.catalog.tenant.provisioning.dlq`    | `iqkv.dlx`    | `…tenant.provisioning.dlq`         | Durable                                                                                   | `docintelligence-catalog-service` |
 | `docintelligence.catalog.processing.venue-asset`     | `iqkv.events` | `venue.asset.uploaded`             | DLX `iqkv.dlx`; dead-letter key `…venue-asset.dlq`; `x-message-ttl` 86 400 000 ms         | `…-processing-worker`             |
 | `docintelligence.catalog.processing.venue-asset.dlq` | `iqkv.dlx`    | `…venue-asset.dlq`                 | Durable                                                                                   | `…-processing-worker`             |
+| `docintelligence.salesroom.tenant.provisioning`      | `iqkv.events` | `tenant.created`, `tenant.updated` | DLX `iqkv.dlx`; dead-letter key `…tenant.provisioning.dlq`; `x-message-ttl` 86 400 000 ms | `docintelligence-salesroom-service` |
+| `docintelligence.salesroom.tenant.provisioning.dlq`  | `iqkv.dlx`    | `…tenant.provisioning.dlq`         | Durable                                                                                   | `docintelligence-salesroom-service` |
 
-Both work queues set an explicit `x-dead-letter-routing-key` equal to their own DLQ name. Without it a dead-lettered message would keep its original routing key (`tenant.created` / `venue.asset.uploaded`) and never match the DLQ binding on `iqkv.dlx`, so it would be silently dropped.
+The three work queues set an explicit `x-dead-letter-routing-key` equal to their own DLQ name. Without it a dead-lettered message would keep its original routing key (`tenant.created` / `venue.asset.uploaded`) and never match the DLQ binding on `iqkv.dlx`, so it would be silently dropped.
 
 ### Routing keys (implemented)
 
 | Routing key             | Published by                        | Consumed by                                   | Payload                                                                              |
 | ----------------------- | ----------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `tenant.created`        | `foundation-iam-service` (external) | `docintelligence-catalog-service`             | Tenant event; only `tenantKey` is read                                               |
-| `tenant.updated`        | `foundation-iam-service` (external) | `docintelligence-catalog-service`             | Tenant event; only `tenantKey` is read                                               |
-| `venue.asset.uploaded`  | `docintelligence-catalog-service`   | `docintelligence-catalog-processing-worker`   | Venue asset upload event; only `assetId` and `tenantKey` are read                    |
-| `notification.iam.push` | `…-processing-worker`               | `foundation-iam-service` (WebSocket delivery) | `VenueImportNotificationEvent`: uploader id, title, message, severity, type, payload |
+| `tenant.created`        | `foundation-iam-service` (external) | catalog-service and salesroom-service, each on its own queue | Tenant event; only `tenantKey` is read                                               |
+| `tenant.updated`        | `foundation-iam-service` (external) | catalog-service and salesroom-service, each on its own queue | Tenant event; only `tenantKey` is read                                               |
+| `venue.asset.uploaded`  | `docintelligence-catalog-service`   | `docintelligence-catalog-processing-worker`              | Venue asset upload event; only `assetId` and `tenantKey` are read                    |
+| `notification.iam.push` | `…-processing-worker`               | `foundation-iam-service` (WebSocket delivery)            | `VenueImportNotificationEvent`: uploader id, title, message, severity, type, payload |
+| `usage.reported`        | `docintelligence-catalog-service`   | billing usage ledger (external)                          | `UsageReportedEvent` for `catalog.objects`. Best-effort; skipped when messaging is off. The salesroom service does not publish this key. |
 
 Consumers read the message as a `Map`, not as a typed class. The upstream event classes live in other modules and are not on the consumer's classpath, so the listener parameter type deliberately wins over the `__TypeId__` header (Spring AMQP's default `TypePrecedence.INFERRED`). Only the two identifying fields are trusted from the message; the processing worker re-reads the asset from the database, which is the source of truth.
 
@@ -54,6 +57,7 @@ Consumers read the message as a `Map`, not as a typed class. The upstream event 
 | Routing key            | When                                  | Notes                                                                                                                                                                                                                                                                                                |
 | ---------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `venue.asset.uploaded` | The asset confirm transaction commits | `VenueAssetUploadedPublisher` is a `@TransactionalEventListener(phase = AFTER_COMMIT)`. Publishing inside the transaction would hand the worker an asset id whose row is not yet visible. Uploads are push-only: when messaging is disabled this bean does not exist and the asset stays `UPLOADED`. |
+| `usage.reported`       | An asset is added or removed          | `CatalogUsageReporter` publishes a signed delta for `catalog.objects`. A broker error is logged and swallowed so metering cannot fail the write. |
 
 ### Consumed by `docintelligence-catalog-service`
 
@@ -77,7 +81,7 @@ Schema provisioning is one-way: this service does not update tenant status or pu
 
 ### Consumer retry and dead-lettering (implemented)
 
-Both services configure their listener containers identically in `application.yml`:
+The catalog service, the processing worker, and the salesroom service configure their listener containers identically in `application.yml`:
 
 | Setting                    | Value   |
 | -------------------------- | ------- |
@@ -92,6 +96,12 @@ A rejected delivery is not requeued immediately, so a poison message cannot loop
 
 `docintelligence-master-venue-worker` declares a `JacksonJsonMessageConverter` bean when messaging is enabled but declares no exchange, queue, or binding, and neither publishes nor consumes. Master-catalog ingest is driven by a scheduled directory poll, not by the broker (see [master-venue.md](master-venue.md)).
 
+### Consumed by `docintelligence-salesroom-service`
+
+| Queue                                           | Routing keys                       | Action                                                                                                                                                          |
+| ----------------------------------------------- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `docintelligence.salesroom.tenant.provisioning` | `tenant.created`, `tenant.updated` | `TenantProvisioningConsumer` runs that service's tenant Liquibase changelog. Same retry and DLQ behaviour as the catalog consumer. The service publishes nothing. |
+
 ### Not implemented — designed event contracts
 
 The following routing keys, queues, and consumers appear in earlier design drafts but have no code:
@@ -100,8 +110,7 @@ The following routing keys, queues, and consumers appear in earlier design draft
 | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | `venue.created`, `venue.updated`, `venue.stage_changed`                                                           | Venue lifecycle and `profile_stage` recalculation                                                              |
 | `asset.uploaded`, `asset.deleted`                                                                                 | Asset lifecycle (the real key is `venue.asset.uploaded`)                                                       |
-| `proposal.shared`, `proposal.approved`, `proposal.client_activity`                                                | Sales room board sharing, approval, and client activity — published by `docintelligence-salesroom-service`     |
-| `docintelligence.salesroom.tenant.provisioning` (+ `.dlq`)                                                        | Sales room tenant provisioning on `tenant.created` / `tenant.updated` (mirrors the catalog provisioning queue) |
+| `proposal.shared`, `proposal.approved`, `proposal.client_activity`                                                | Sales room board sharing, approval, and client activity. The salesroom service publishes none of these.         |
 | `extraction.started`, `extraction.completed`, `extraction.failed`                                                 | Extraction job progress and failure                                                                            |
 | `docintelligence.extraction.priority`, `docintelligence.extraction.standard`                                      | Plan-tiered priority vs. standard extraction queues                                                            |
 | `docintelligence.metadata.aggregation`, `.0`–`.15`, `docintelligence.extraction.dlq`                              | Per-venue metadata aggregation and its hash-slot scale-out                                                     |

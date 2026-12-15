@@ -23,7 +23,7 @@
 Implemented today:
 
 - `docintelligence-catalog-service` serves a tenant read surface (`GET /api/v1/catalog/master-venues`, `MEMBER`) and a full platform-admin CRUD surface (`/api/v1/catalog/admin/master-venues`, `PLATFORM_ADMIN`). See [api.md](api.md).
-- `docintelligence-master-venue-worker` is the sole writer: it loads scraped records and generates their embeddings (see [services.md](services.md)).
+- `docintelligence-master-venue-worker` loads scraped records and generates their embeddings. Platform-admin CRUD in the catalog service is the other writer of `master_venue` (see [services.md](services.md)).
 - `docintelligence-catalog-processing-worker` runs a simplified automatic gap-fill after extraction: `MasterVenueMatchService` links a derived tenant venue to a matching master row and copies its blank scalar fields (see below).
 
 Designed but not implemented: the full `MC_INHERIT` merge with per-field provenance, and the duplicate-detection / import-review pipeline. The `MC_INHERIT` priority (7) described in [aggregation.md](aggregation.md) belongs to that design. The tenant also sees master records through explicit reads and through the `masterVenueId` link it can set when creating a venue.

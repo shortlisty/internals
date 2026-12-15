@@ -7,7 +7,7 @@
 
 ## Context
 
-The Digital Sales Room (DSR) is Shortlisty's Layer 2: a shareable salesroom board that turns selected catalog venues into a client-facing micro-site, carries two-sided collaboration (comments, selections, client preferences), and ends in a timestamped, immutable approval snapshot. None of it is built yet.
+The Digital Sales Room (DSR) is Shortlisty's Layer 2: a shareable salesroom board that turns selected catalog venues into a client-facing micro-site, carries two-sided collaboration (comments, selections, client preferences), and ends in a timestamped, immutable approval snapshot. At the time of this decision, none of it was built.
 
 The catalog side is implemented: `docintelligence-catalog-service` (HTTP API, Liquibase owner) and `docintelligence-catalog-processing-worker` (async pipeline). The DSR is the next product increment, so the build has to decide where the salesroom code and its data live.
 
@@ -48,7 +48,7 @@ A third runtime service owns the salesroom domain: its own HTTP surface (`/api/v
 - It exposes its own base path `/api/v1/salesroom`: an authenticated planner surface and a public client surface resolved from a share token.
 - It provisions its own tenant tables by consuming `tenant.created` and `tenant.updated` on its own queue, the same pattern the catalog service uses.
 
-The salesroom is designed, not implemented. The catalog remains the only built service.
+The service that this decision names is now built. What shipped is the authenticated planner and platform-admin API, the nine tenant tables, the read-only catalog projection, and the `docintelligence.salesroom.tenant.provisioning` consumer. What this decision also named and the code does not yet do: a public client surface resolved from a share token, `proposal.shared` / `proposal.approved`, and enforcement of `max_proposals`.
 
 ---
 
@@ -77,9 +77,9 @@ The separation also settles what each side has to be. The catalog keeps its own 
 
 ## Status
 
-**Status:** Proposed
+**Status:** Accepted
 
-The decision is made; the service is not yet built.
+The dedicated service, the shared database, and the salesroom tables are in the codebase. The public board and the proposal events remain unbuilt; that gap does not reopen the service-boundary choice.
 
 ---
 
