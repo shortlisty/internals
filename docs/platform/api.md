@@ -120,12 +120,12 @@ There is no `status`, `profile_stage`, `country_code`, `source` or `confidence` 
 
 Base: `/api/v1/catalog/venues/{id}/shares`. Roles are `ADMIN` (edit, delete, re-share) and `EDITOR` (edit). Creating, changing or revoking a grant requires the venue owner or an existing `ADMIN` grantee.
 
-| Method   | Path          | Authority                       | Status | Notes                          |
-| -------- | ------------- | ------------------------------- | ------ | ------------------------------ |
-| `GET`    | `/`           | `MEMBER`/`TENANT_OWNER`/`ADMIN` | 200    | Grants on the venue.           |
-| `POST`   | `/`           | `MEMBER`/`TENANT_OWNER`/`ADMIN` | 201    | Body: `sharedWithUserId`, `role`. |
-| `PATCH`  | `/{userId}`   | `MEMBER`/`TENANT_OWNER`/`ADMIN` | 200    | Changes `role`.                |
-| `DELETE` | `/{userId}`   | `MEMBER`/`TENANT_OWNER`/`ADMIN` | 204    | Revokes the grant.             |
+| Method   | Path        | Authority                       | Status | Notes                             |
+| -------- | ----------- | ------------------------------- | ------ | --------------------------------- |
+| `GET`    | `/`         | `MEMBER`/`TENANT_OWNER`/`ADMIN` | 200    | Grants on the venue.              |
+| `POST`   | `/`         | `MEMBER`/`TENANT_OWNER`/`ADMIN` | 201    | Body: `sharedWithUserId`, `role`. |
+| `PATCH`  | `/{userId}` | `MEMBER`/`TENANT_OWNER`/`ADMIN` | 200    | Changes `role`.                   |
+| `DELETE` | `/{userId}` | `MEMBER`/`TENANT_OWNER`/`ADMIN` | 204    | Revokes the grant.                |
 
 ---
 
@@ -537,18 +537,18 @@ Base: `/api/v1/salesroom`. Every path below requires a JWT. `SecurityConfig` per
 
 A board is created as `DRAFT`. Writes against a board in `APPROVED` or `ARCHIVED` are rejected. `POST …/approval` is the transition to `APPROVED`: one row, SHA-256 of the snapshot, `selected_venue_id` set to a venue already on the board.
 
-| Area            | Member paths (under `/boards`)                                      |
-| --------------- | ------------------------------------------------------------------- |
-| Boards          | `GET /`, `GET /count`, `GET /{id}`, `POST /`, `PATCH /{id}`, `DELETE /{id}` |
-| Board venues    | `GET /{id}/venues`, `GET /{id}/venues/count`, `POST /{id}/venues`, `PATCH /{id}/venues/{boardVenueId}`, `DELETE /{id}/venues/{boardVenueId}` |
-| Catalog read    | `GET /{id}/catalog`, `GET /{id}/venues/{boardVenueId}/catalog` — read-only projection of the catalog venue, its master venue, assets, notes and text contents |
-| Participants    | `GET/POST /{boardId}/participants`, `GET /count`, `GET/PATCH/DELETE /{id}` |
-| Plan            | `GET/POST /{boardId}/plan`, `GET /count`, `GET/PATCH/DELETE /{id}` |
-| Form answers    | `GET/POST /{boardId}/form`, `GET /count`, `DELETE /{id}` |
-| Comments        | `GET/POST /{boardId}/comments`, `GET /count`, `PATCH /{id}/body`, `DELETE /{id}` |
-| Selections      | `GET/POST /{boardId}/selections`, `GET /count` — upsert; `state` is `FAVOURITE`, `MAYBE`, `REJECTED` or `CHOSEN` |
-| Activity        | `GET /{boardId}/activity`, `GET /count` — no write endpoint |
-| Approval        | `GET/POST /{boardId}/approval` |
+| Area         | Member paths (under `/boards`)                                                                                                                                |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Boards       | `GET /`, `GET /count`, `GET /{id}`, `POST /`, `PATCH /{id}`, `DELETE /{id}`                                                                                   |
+| Board venues | `GET /{id}/venues`, `GET /{id}/venues/count`, `POST /{id}/venues`, `PATCH /{id}/venues/{boardVenueId}`, `DELETE /{id}/venues/{boardVenueId}`                  |
+| Catalog read | `GET /{id}/catalog`, `GET /{id}/venues/{boardVenueId}/catalog` — read-only projection of the catalog venue, its master venue, assets, notes and text contents |
+| Participants | `GET/POST /{boardId}/participants`, `GET /count`, `GET/PATCH/DELETE /{id}`                                                                                    |
+| Plan         | `GET/POST /{boardId}/plan`, `GET /count`, `GET/PATCH/DELETE /{id}`                                                                                            |
+| Form answers | `GET/POST /{boardId}/form`, `GET /count`, `DELETE /{id}`                                                                                                      |
+| Comments     | `GET/POST /{boardId}/comments`, `GET /count`, `PATCH /{id}/body`, `DELETE /{id}`                                                                              |
+| Selections   | `GET/POST /{boardId}/selections`, `GET /count` — upsert; `state` is `FAVOURITE`, `MAYBE`, `REJECTED` or `CHOSEN`                                              |
+| Activity     | `GET /{boardId}/activity`, `GET /count` — no write endpoint                                                                                                   |
+| Approval     | `GET/POST /{boardId}/approval`                                                                                                                                |
 
 List query parameters follow the catalog pattern: `limit`, `offset`, and a `status` filter on boards. `GET /boards` lists the caller's boards, or boards that contain `venueId` when that query parameter is set.
 

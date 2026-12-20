@@ -101,13 +101,13 @@ The Architecture Reference is the hub for all platform documents, including sear
 
 Shortlisty builds on the iQ Key Value open-source foundation (`com.iqkv.foundation`). New components live under `com.iqkv.docintelligence`.
 
-| Component                                    | Type         | Role                                                                                      |
-| -------------------------------------------- | ------------ | ----------------------------------------------------------------------------------------- |
-| `docintelligence-catalog-service`            | Java service | Single REST API for all venue management, tenant and platform admin                       |
-| `docintelligence-catalog-processing-worker`  | Java service | Async ETL worker: document processing, self-hosted LLM inference, master venue mapping    |
-| `docintelligence-mc-ingest-tagvenue-scraper` | Node CLI     | Tagvenue scraper; writes `venue.json` and photos under a shared `mc-ingest/` directory   |
-| `docintelligence-master-venue-worker`        | Java service | Polls that directory into `public.master_venue`, externals, and photo assets             |
-| `docintelligence-salesroom-service`          | Java service | Authenticated salesroom boards, collaboration records, and the approval snapshot         |
+| Component                                    | Type         | Role                                                                                   |
+| -------------------------------------------- | ------------ | -------------------------------------------------------------------------------------- |
+| `docintelligence-catalog-service`            | Java service | Single REST API for all venue management, tenant and platform admin                    |
+| `docintelligence-catalog-processing-worker`  | Java service | Async ETL worker: document processing, self-hosted LLM inference, master venue mapping |
+| `docintelligence-mc-ingest-tagvenue-scraper` | Node CLI     | Tagvenue scraper; writes `venue.json` and photos under a shared `mc-ingest/` directory |
+| `docintelligence-master-venue-worker`        | Java service | Polls that directory into `public.master_venue`, externals, and photo assets           |
+| `docintelligence-salesroom-service`          | Java service | Authenticated salesroom boards, collaboration records, and the approval snapshot       |
 
 All services share a single PostgreSQL instance: the `public` schema holds the master venue, and `t_{tenantKey}` schemas hold tenant data — catalog tables and the nine `salesroom_*` tables, each owned by its service. Database decomposition is a named future target once scale justifies it (see [D13](docs/roadmap/decisions/D13-shared-database-per-product.md) and [D17](docs/roadmap/decisions/D17-salesroom-service.md)).
 

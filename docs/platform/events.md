@@ -24,17 +24,17 @@ Messaging is off by default. Every queue, binding, publisher, and consumer in th
 
 ### Exchange and queue topology (implemented)
 
-| Exchange      | Type  | Declared by                                                                 | Notes                                                                             |
-| ------------- | ----- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `iqkv.events` | Topic | catalog-service, processing-worker, salesroom-service                       | Shared platform exchange; re-declaration is idempotent. Durable, not auto-delete. |
-| `iqkv.dlx`    | Topic | catalog-service, processing-worker, salesroom-service                       | Shared dead-letter exchange. Durable, not auto-delete.                            |
+| Exchange      | Type  | Declared by                                           | Notes                                                                             |
+| ------------- | ----- | ----------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `iqkv.events` | Topic | catalog-service, processing-worker, salesroom-service | Shared platform exchange; re-declaration is idempotent. Durable, not auto-delete. |
+| `iqkv.dlx`    | Topic | catalog-service, processing-worker, salesroom-service | Shared dead-letter exchange. Durable, not auto-delete.                            |
 
-| Queue                                                | Bound to      | Routing key(s)                     | Arguments                                                                                 | Declared by                       |
-| ---------------------------------------------------- | ------------- | ---------------------------------- | ----------------------------------------------------------------------------------------- | --------------------------------- |
-| `docintelligence.catalog.tenant.provisioning`        | `iqkv.events` | `tenant.created`, `tenant.updated` | DLX `iqkv.dlx`; dead-letter key `…tenant.provisioning.dlq`; `x-message-ttl` 86 400 000 ms | `docintelligence-catalog-service` |
-| `docintelligence.catalog.tenant.provisioning.dlq`    | `iqkv.dlx`    | `…tenant.provisioning.dlq`         | Durable                                                                                   | `docintelligence-catalog-service` |
-| `docintelligence.catalog.processing.venue-asset`     | `iqkv.events` | `venue.asset.uploaded`             | DLX `iqkv.dlx`; dead-letter key `…venue-asset.dlq`; `x-message-ttl` 86 400 000 ms         | `…-processing-worker`             |
-| `docintelligence.catalog.processing.venue-asset.dlq` | `iqkv.dlx`    | `…venue-asset.dlq`                 | Durable                                                                                   | `…-processing-worker`             |
+| Queue                                                | Bound to      | Routing key(s)                     | Arguments                                                                                 | Declared by                         |
+| ---------------------------------------------------- | ------------- | ---------------------------------- | ----------------------------------------------------------------------------------------- | ----------------------------------- |
+| `docintelligence.catalog.tenant.provisioning`        | `iqkv.events` | `tenant.created`, `tenant.updated` | DLX `iqkv.dlx`; dead-letter key `…tenant.provisioning.dlq`; `x-message-ttl` 86 400 000 ms | `docintelligence-catalog-service`   |
+| `docintelligence.catalog.tenant.provisioning.dlq`    | `iqkv.dlx`    | `…tenant.provisioning.dlq`         | Durable                                                                                   | `docintelligence-catalog-service`   |
+| `docintelligence.catalog.processing.venue-asset`     | `iqkv.events` | `venue.asset.uploaded`             | DLX `iqkv.dlx`; dead-letter key `…venue-asset.dlq`; `x-message-ttl` 86 400 000 ms         | `…-processing-worker`               |
+| `docintelligence.catalog.processing.venue-asset.dlq` | `iqkv.dlx`    | `…venue-asset.dlq`                 | Durable                                                                                   | `…-processing-worker`               |
 | `docintelligence.salesroom.tenant.provisioning`      | `iqkv.events` | `tenant.created`, `tenant.updated` | DLX `iqkv.dlx`; dead-letter key `…tenant.provisioning.dlq`; `x-message-ttl` 86 400 000 ms | `docintelligence-salesroom-service` |
 | `docintelligence.salesroom.tenant.provisioning.dlq`  | `iqkv.dlx`    | `…tenant.provisioning.dlq`         | Durable                                                                                   | `docintelligence-salesroom-service` |
 
@@ -42,13 +42,13 @@ The three work queues set an explicit `x-dead-letter-routing-key` equal to their
 
 ### Routing keys (implemented)
 
-| Routing key             | Published by                        | Consumed by                                   | Payload                                                                              |
-| ----------------------- | ----------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `tenant.created`        | `foundation-iam-service` (external) | catalog-service and salesroom-service, each on its own queue | Tenant event; only `tenantKey` is read                                               |
-| `tenant.updated`        | `foundation-iam-service` (external) | catalog-service and salesroom-service, each on its own queue | Tenant event; only `tenantKey` is read                                               |
-| `venue.asset.uploaded`  | `docintelligence-catalog-service`   | `docintelligence-catalog-processing-worker`              | Venue asset upload event; only `assetId` and `tenantKey` are read                    |
-| `notification.iam.push` | `…-processing-worker`               | `foundation-iam-service` (WebSocket delivery)            | `VenueImportNotificationEvent`: uploader id, title, message, severity, type, payload |
-| `usage.reported`        | `docintelligence-catalog-service`   | billing usage ledger (external)                          | `UsageReportedEvent` for `catalog.objects`. Best-effort; skipped when messaging is off. The salesroom service does not publish this key. |
+| Routing key             | Published by                        | Consumed by                                                  | Payload                                                                                                                                  |
+| ----------------------- | ----------------------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `tenant.created`        | `foundation-iam-service` (external) | catalog-service and salesroom-service, each on its own queue | Tenant event; only `tenantKey` is read                                                                                                   |
+| `tenant.updated`        | `foundation-iam-service` (external) | catalog-service and salesroom-service, each on its own queue | Tenant event; only `tenantKey` is read                                                                                                   |
+| `venue.asset.uploaded`  | `docintelligence-catalog-service`   | `docintelligence-catalog-processing-worker`                  | Venue asset upload event; only `assetId` and `tenantKey` are read                                                                        |
+| `notification.iam.push` | `…-processing-worker`               | `foundation-iam-service` (WebSocket delivery)                | `VenueImportNotificationEvent`: uploader id, title, message, severity, type, payload                                                     |
+| `usage.reported`        | `docintelligence-catalog-service`   | billing usage ledger (external)                              | `UsageReportedEvent` for `catalog.objects`. Best-effort; skipped when messaging is off. The salesroom service does not publish this key. |
 
 Consumers read the message as a `Map`, not as a typed class. The upstream event classes live in other modules and are not on the consumer's classpath, so the listener parameter type deliberately wins over the `__TypeId__` header (Spring AMQP's default `TypePrecedence.INFERRED`). Only the two identifying fields are trusted from the message; the processing worker re-reads the asset from the database, which is the source of truth.
 
@@ -57,7 +57,7 @@ Consumers read the message as a `Map`, not as a typed class. The upstream event 
 | Routing key            | When                                  | Notes                                                                                                                                                                                                                                                                                                |
 | ---------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `venue.asset.uploaded` | The asset confirm transaction commits | `VenueAssetUploadedPublisher` is a `@TransactionalEventListener(phase = AFTER_COMMIT)`. Publishing inside the transaction would hand the worker an asset id whose row is not yet visible. Uploads are push-only: when messaging is disabled this bean does not exist and the asset stays `UPLOADED`. |
-| `usage.reported`       | An asset is added or removed          | `CatalogUsageReporter` publishes a signed delta for `catalog.objects`. A broker error is logged and swallowed so metering cannot fail the write. |
+| `usage.reported`       | An asset is added or removed          | `CatalogUsageReporter` publishes a signed delta for `catalog.objects`. A broker error is logged and swallowed so metering cannot fail the write.                                                                                                                                                     |
 
 ### Consumed by `docintelligence-catalog-service`
 
@@ -98,25 +98,25 @@ A rejected delivery is not requeued immediately, so a poison message cannot loop
 
 ### Consumed by `docintelligence-salesroom-service`
 
-| Queue                                           | Routing keys                       | Action                                                                                                                                                          |
-| ----------------------------------------------- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Queue                                           | Routing keys                       | Action                                                                                                                                                            |
+| ----------------------------------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `docintelligence.salesroom.tenant.provisioning` | `tenant.created`, `tenant.updated` | `TenantProvisioningConsumer` runs that service's tenant Liquibase changelog. Same retry and DLQ behaviour as the catalog consumer. The service publishes nothing. |
 
 ### Not implemented — designed event contracts
 
 The following routing keys, queues, and consumers appear in earlier design drafts but have no code:
 
-| Designed surface                                                                                                  | Purpose in the draft                                                                                           |
-| ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `venue.created`, `venue.updated`, `venue.stage_changed`                                                           | Venue lifecycle and `profile_stage` recalculation                                                              |
-| `asset.uploaded`, `asset.deleted`                                                                                 | Asset lifecycle (the real key is `venue.asset.uploaded`)                                                       |
-| `proposal.shared`, `proposal.approved`, `proposal.client_activity`                                                | Sales room board sharing, approval, and client activity. The salesroom service publishes none of these.         |
-| `extraction.started`, `extraction.completed`, `extraction.failed`                                                 | Extraction job progress and failure                                                                            |
-| `docintelligence.extraction.priority`, `docintelligence.extraction.standard`                                      | Plan-tiered priority vs. standard extraction queues                                                            |
-| `docintelligence.metadata.aggregation`, `.0`–`.15`, `docintelligence.extraction.dlq`                              | Per-venue metadata aggregation and its hash-slot scale-out                                                     |
-| `admin.master-venue.import.*`                                                                                     | Scraper dry-run / apply events                                                                                 |
-| `MetadataAggregationConsumer`, `AssetExtractionConsumer`, `MetadataAggregationConsumer` listener container tuning | Aggregation and extraction consumers                                                                           |
-| Wildcard `venue.#`, `asset.#`, `extraction.#`, `proposal.#` binding                                               | Passive audit capture by `foundation-audit-service`                                                            |
+| Designed surface                                                                                                  | Purpose in the draft                                                                                    |
+| ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `venue.created`, `venue.updated`, `venue.stage_changed`                                                           | Venue lifecycle and `profile_stage` recalculation                                                       |
+| `asset.uploaded`, `asset.deleted`                                                                                 | Asset lifecycle (the real key is `venue.asset.uploaded`)                                                |
+| `proposal.shared`, `proposal.approved`, `proposal.client_activity`                                                | Sales room board sharing, approval, and client activity. The salesroom service publishes none of these. |
+| `extraction.started`, `extraction.completed`, `extraction.failed`                                                 | Extraction job progress and failure                                                                     |
+| `docintelligence.extraction.priority`, `docintelligence.extraction.standard`                                      | Plan-tiered priority vs. standard extraction queues                                                     |
+| `docintelligence.metadata.aggregation`, `.0`–`.15`, `docintelligence.extraction.dlq`                              | Per-venue metadata aggregation and its hash-slot scale-out                                              |
+| `admin.master-venue.import.*`                                                                                     | Scraper dry-run / apply events                                                                          |
+| `MetadataAggregationConsumer`, `AssetExtractionConsumer`, `MetadataAggregationConsumer` listener container tuning | Aggregation and extraction consumers                                                                    |
+| Wildcard `venue.#`, `asset.#`, `extraction.#`, `proposal.#` binding                                               | Passive audit capture by `foundation-audit-service`                                                     |
 
 None of these queues, keys, or consumers exist in the source. Extraction progress is tracked by the asset's own status column, not by events.
 

@@ -91,25 +91,25 @@ Code that is not a contract between two services is shared instead of copied. Th
 
 All docintelligence services share one PostgreSQL instance. DDL ownership is exclusive per table: a table in `public` or `t_{tenantKey}` is defined by exactly one service's Liquibase changelogs, and no service runs another service's changelog. `docintelligence-catalog-service` owns the `public` schema and the catalog tables; `docintelligence-salesroom-service` owns the salesroom tables inside `t_{tenantKey}`. Row writes are shared only where the request path and the async path meet. No DB-level foreign key crosses the ownership line (see [D17](../roadmap/decisions/D17-salesroom-service.md)).
 
-| Table                                                         | DDL owner                           | Row writers                                                                             |
-| ------------------------------------------------------------- | ----------------------------------- | --------------------------------------------------------------------------------------- |
-| `venues`                                                      | `docintelligence-catalog-service`   | catalog-service (API CRUD), processing-worker (asset-derived create + embedding)        |
-| `venue_shares`                                                | `docintelligence-catalog-service`   | catalog-service                                                                         |
-| `venue_assets`                                                | `docintelligence-catalog-service`   | catalog-service (confirm / delete), processing-worker (status transitions + venue link) |
-| `venue_text_contents`                                         | `docintelligence-catalog-service`   | catalog-service (CRUD), processing-worker (extraction insert + embedding)               |
-| `venue_smart_notes`                                           | `docintelligence-catalog-service`   | catalog-service                                                                         |
-| `venue_chat_sessions`, `venue_chat_messages`                  | `docintelligence-catalog-service`   | catalog-service                                                                         |
-| `master_venue`                                                | `docintelligence-catalog-service`   | catalog-service (platform-admin CRUD), `docintelligence-master-venue-worker` (ingest)   |
-| `master_venue_alias`                                          | `docintelligence-catalog-service`   | none — the table exists and no mapper writes it                                         |
-| `master_venue_external`                                       | `docintelligence-catalog-service`   | `docintelligence-master-venue-worker`                                                   |
-| `master_venue_asset`                                          | `docintelligence-catalog-service`   | `docintelligence-master-venue-worker`                                                   |
-| `salesroom_boards`, `salesroom_board_venues`                  | `docintelligence-salesroom-service` | `docintelligence-salesroom-service`                                                     |
-| `salesroom_participants`, `salesroom_plan_items`              | `docintelligence-salesroom-service` | `docintelligence-salesroom-service`                                                     |
-| `salesroom_form_answers`                                      | `docintelligence-salesroom-service` | `docintelligence-salesroom-service`                                                     |
-| `salesroom_comments`, `salesroom_selections`                  | `docintelligence-salesroom-service` | `docintelligence-salesroom-service`                                                     |
-| `salesroom_activity`                                          | `docintelligence-salesroom-service` | `docintelligence-salesroom-service`                                                     |
-| `salesroom_approvals`                                         | `docintelligence-salesroom-service` | `docintelligence-salesroom-service`                                                     |
-| `shedlock`                                                    | `docintelligence-catalog-service`   | processing-worker (`public.shedlock`, JDBC single-flight locks)                         |
+| Table                                            | DDL owner                           | Row writers                                                                             |
+| ------------------------------------------------ | ----------------------------------- | --------------------------------------------------------------------------------------- |
+| `venues`                                         | `docintelligence-catalog-service`   | catalog-service (API CRUD), processing-worker (asset-derived create + embedding)        |
+| `venue_shares`                                   | `docintelligence-catalog-service`   | catalog-service                                                                         |
+| `venue_assets`                                   | `docintelligence-catalog-service`   | catalog-service (confirm / delete), processing-worker (status transitions + venue link) |
+| `venue_text_contents`                            | `docintelligence-catalog-service`   | catalog-service (CRUD), processing-worker (extraction insert + embedding)               |
+| `venue_smart_notes`                              | `docintelligence-catalog-service`   | catalog-service                                                                         |
+| `venue_chat_sessions`, `venue_chat_messages`     | `docintelligence-catalog-service`   | catalog-service                                                                         |
+| `master_venue`                                   | `docintelligence-catalog-service`   | catalog-service (platform-admin CRUD), `docintelligence-master-venue-worker` (ingest)   |
+| `master_venue_alias`                             | `docintelligence-catalog-service`   | none — the table exists and no mapper writes it                                         |
+| `master_venue_external`                          | `docintelligence-catalog-service`   | `docintelligence-master-venue-worker`                                                   |
+| `master_venue_asset`                             | `docintelligence-catalog-service`   | `docintelligence-master-venue-worker`                                                   |
+| `salesroom_boards`, `salesroom_board_venues`     | `docintelligence-salesroom-service` | `docintelligence-salesroom-service`                                                     |
+| `salesroom_participants`, `salesroom_plan_items` | `docintelligence-salesroom-service` | `docintelligence-salesroom-service`                                                     |
+| `salesroom_form_answers`                         | `docintelligence-salesroom-service` | `docintelligence-salesroom-service`                                                     |
+| `salesroom_comments`, `salesroom_selections`     | `docintelligence-salesroom-service` | `docintelligence-salesroom-service`                                                     |
+| `salesroom_activity`                             | `docintelligence-salesroom-service` | `docintelligence-salesroom-service`                                                     |
+| `salesroom_approvals`                            | `docintelligence-salesroom-service` | `docintelligence-salesroom-service`                                                     |
+| `shedlock`                                       | `docintelligence-catalog-service`   | processing-worker (`public.shedlock`, JDBC single-flight locks)                         |
 
 The `processing-worker` reads the `venue_assets` row named by the `venue.asset.uploaded` payload (a lookup by `assetId`, not business logic) and then writes the derived venue, text contents and embeddings back into the same `t_{tenantKey}` schema. It also reads `public.master_venue` read-only, through the shared `MasterVenueMapper`, to link the derived venue and back-fill its blank scalar fields (`MasterVenueMatchService`); it never writes the master tables, and the full MC_INHERIT design is not built.
 
