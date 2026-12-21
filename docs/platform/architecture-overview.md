@@ -353,7 +353,7 @@ SQL in XML mapper. `search_path` is set to `t_{tenantKey}` by `MyBatisSchemaInte
 
 ### GlobalExceptionHandler pattern
 
-One `@RestControllerAdvice` per service. Every handler uses the same `problem(type, title, status, detail, request)` helper that sets `type = "about:blank"`, adds `correlationId` (from MDC) and `requestId` (generated short UUID). No `https://api.iqkv.site/errors/` URIs — the actual implementation uses `about:blank` throughout.
+One `@RestControllerAdvice` per service. Every handler uses the same `problem(type, title, status, detail, request)` helper that sets `type = "about:blank"`, adds `correlationId` (from MDC) and `requestId` (generated short UUID). No `https://api.demo.iqkv.com/errors/` URIs — the actual implementation uses `about:blank` throughout.
 
 ---
 
